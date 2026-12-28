@@ -25,6 +25,7 @@
 ## UI
 - Approved single-screen design: title Payroll, Export near top, pay-period range with prior/next arrows and saved-period dropdown (first-period start date is configurable before any payroll exists; no arbitrary date jump thereafter), grand total plus both category subtotals, large equal-width tabs, collapsible person rows, add button at bottom of list, category subtotal, and explicit next-payroll workflow.
 - Use 18px semibold, minimum 52px-high category tabs, 16px names/inputs, readable labels, comfortable 44px click targets, accessible keyboard and focus behavior. Delete row is at the bottom of the expanded person's details and opens a shadcn AlertDialog with Cancel and explicit confirmation.
+- Use the shadcn-vue-style Select component backed by Reka UI for dropdowns rather than native HTML select controls.
 - Provide a single accessible sun/moon light/dark toggle. Default to the system preference until the user chooses a theme; remember their choice. Use the existing Zinc-based tokens, accessible contrast and clear action labels. Avoid decorative badges, unnecessary copy and dashboard complexity.
 - Export selected period to Excel and PDF; backups live locally and can be saved separately from the computer.
 

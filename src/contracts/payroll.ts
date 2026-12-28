@@ -43,6 +43,10 @@ export interface PayrollRepository {
   get(startDate: DateOnly): Promise<PayPeriod | null>
   create(period: PayPeriod): Promise<void>
   save(period: PayPeriod): Promise<void>
+  /** Read all saved periods from a single consistent database snapshot. */
+  snapshotAll(): Promise<PayPeriod[]>
+  /** Replace the entire history atomically, or leave it unchanged on failure. */
+  replaceAll(periods: PayPeriod[]): Promise<void>
 }
 
 export type PayrollSaveStatus = 'idle' | 'saving' | 'saved' | 'error'

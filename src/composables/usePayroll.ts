@@ -7,6 +7,8 @@ import type {
   PayrollRepository,
   PayrollSaveStatus,
 } from '@/contracts/payroll'
+import type { PayrollBackup, SaveBackupFile, SaveSafetyBackup } from '@/contracts/backup'
+import { backupPayroll, restorePayroll } from '@/services/payrollBackup'
 import { createPayrollEntry } from '@/services/payroll'
 import { copyPayrollPeriod, endDateFor, shiftDate, validatePayPeriod } from '@/services/payPeriod'
 
@@ -222,6 +224,37 @@ export function usePayroll(
     }
   }
 
+  async function createBackup(save: SaveBackupFile) {
+    if (!repository || busy.value) throw new Error('Payroll is busy.')
+    busy.value = true
+    try {
+      if (!await finishSaving()) throw new Error('Save payroll before backing up.')
+      return await backupPayroll(repository, save)
+    } finally {
+      busy.value = false
+    }
+  }
+
+  async function restoreBackup(backup: PayrollBackup, saveSafety: SaveSafetyBackup) {
+    if (!repository || busy.value) throw new Error('Payroll is busy.')
+    busy.value = true
+    try {
+      if (!await finishSaving()) throw new Error('Save payroll before restoring.')
+      const restored = structuredClone(backup)
+      const safetyPath = await restorePayroll(repository, restored, saveSafety)
+      const periods = restored.periods.sort((a, b) => a.startDate.localeCompare(b.startDate))
+      const latest = periods.at(-1) ?? null
+      savedDates.value = periods.map(value => value.startDate)
+      selectedStartDate.value = latest?.startDate ?? initialDate
+      period.value = latest
+      saveStatus.value = latest ? 'saved' : 'idle'
+      error.value = null
+      return safetyPath
+    } finally {
+      busy.value = false
+    }
+  }
+
   function warnBeforeClose() {
     if (busy.value) {
       error.value = 'Please wait for the payroll operation to finish before closing.'
@@ -237,6 +270,6 @@ export function usePayroll(
   return {
     selectedStartDate, period, savedDates, saveStatus, error, busy,
     hasUnsavedChanges, initialize, selectPeriod, navigate, createPeriod,
-    addEntry, updateEntry, deleteEntry, retrySave, warnBeforeClose,
+    addEntry, updateEntry, deleteEntry, retrySave, warnBeforeClose, createBackup, restoreBackup,
   }
 }

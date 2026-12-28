@@ -2,7 +2,7 @@
 
 A small, offline-first Windows application for preparing payroll reports. No account, server, or internet connection will be required to enter or access payroll data.
 
-> Development build. Payroll entry, period navigation and local autosave are implemented. Excel and PDF report generation is implemented; backups and the Windows installer are pending; do not use this build for real payroll until end-to-end Windows testing is complete.
+> Development build. Payroll entry, period navigation and local autosave are implemented. Excel and PDF report generation is implemented; local backups are implemented; the Windows installer is pending; do not use this build for real payroll until end-to-end Windows testing is complete.
 
 ## Development
 
@@ -36,6 +36,12 @@ The scaffold contains Vue/TypeScript, shadcn-vue-compatible Zinc theme and primi
 ## Reports
 
 Use **Export** in the payroll header to save the selected, fully saved payroll as an Excel workbook or a printable PDF. Both formats use the same calculated check amounts and category totals as the screen. The files are generated locally with bundled fonts; no external services are used. Keep exported payroll files private.
+
+## Backup and restore
+
+In the installed Windows app, open **Settings → Save backup** to save a versioned JSON copy of all saved pay periods. Store backups separately from the computer (for example, on a protected external drive); the file contains payroll data and is not encrypted by this app. Settings shows the most recent successful manual backup on this device.
+
+To restore, choose a backup file, check its date and pay-period count, and explicitly confirm replacement of the entire saved history. The app validates the file and flushes pending saves first, writes a separate safety backup in the application's local data directory, then replaces the history in one atomic SQLite statement. A failure before replacement leaves the saved history unchanged. The latest restored period opens automatically.
 
 ## Structure
 

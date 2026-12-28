@@ -91,3 +91,17 @@ export function copyPayrollPeriod(startDate: DateOnly, previous: PayPeriod | nul
   validatePayPeriod(period)
   return period
 }
+
+/** The workspace navigates one biweekly schedule, including gaps in saved history. */
+export function validatePayrollHistory(periods: unknown): asserts periods is PayPeriod[] {
+  if (!Array.isArray(periods)) throw new TypeError('Expected a list of pay periods.')
+  for (const period of periods) validatePayPeriod(period)
+  const dates = periods.map(period => period.startDate).sort()
+  const first = dates[0]
+  if (!first) return
+  if (new Set(dates).size !== dates.length || dates.some(date =>
+    (Date.parse(date) - Date.parse(first)) % (14 * 86_400_000) !== 0,
+  )) {
+    throw new TypeError('Payroll history must contain unique periods on the same biweekly schedule.')
+  }
+}

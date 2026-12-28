@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { PayrollBackup } from '@/contracts/backup'
+import type { LocalFile } from '@/contracts/report'
+import { parseBackup } from '@/services/payrollBackup'
 import type { PayPeriod, PayrollRepository } from '@/contracts/payroll'
 import { createMemoryPayrollRepository } from '@/repositories/memoryPayrollRepository'
 import { createPayrollEntry } from '@/services/payroll'
@@ -147,4 +150,64 @@ describe('payroll workspace', () => {
     expect(payroll.saveStatus.value).toBe('idle')
     expect(await repository.listStartDates()).toEqual([])
   })
+  it('flushes pending edits before saving a consistent backup and blocks edits during the file operation', async () => {
+    const memory = createMemoryPayrollRepository([sample()])
+    const gate = deferred()
+    const repository: PayrollRepository = { ...memory, async save(value) {
+      await gate.promise
+      await memory.save(value)
+    } }
+    const payroll = usePayroll(async () => repository)
+    await payroll.initialize()
+    payroll.updateEntry({ ...payroll.period.value!.entries[0]!, notes: 'Newest note' })
+    const save = vi.fn(async (file: LocalFile) => {
+      expect(parseBackup(new TextDecoder().decode(file.bytes)).periods[0]?.entries[0]?.notes).toBe('Newest note')
+      return 'saved' as const
+    })
+    const backup = payroll.createBackup(save)
+    expect(payroll.busy.value).toBe(true)
+    expect(save).not.toHaveBeenCalled()
+    payroll.deleteEntry('example-id')
+    gate.resolve()
+    expect((await backup).result).toBe('saved')
+    expect(payroll.period.value?.entries).toHaveLength(1)
+    expect(payroll.busy.value).toBe(false)
+  })
+
+  it('refreshes the selected period after an atomic restore', async () => {
+    const original = sample()
+    const repository = createMemoryPayrollRepository([original])
+    const payroll = usePayroll(async () => repository)
+    await payroll.initialize()
+    const restored: PayrollBackup = {
+      application: 'payroll-manager', version: 1, createdAt: '2026-12-28T12:00:00.000Z',
+      periods: [sample('2026-12-19'), sample('2026-12-05')],
+    }
+    const safety = vi.fn(async (file: LocalFile) => {
+      expect(parseBackup(new TextDecoder().decode(file.bytes)).periods).toEqual([original])
+      return 'safety.json'
+    })
+    expect(await payroll.restoreBackup(restored, safety)).toBe('safety.json')
+    expect(payroll.savedDates.value).toEqual(['2026-12-05', '2026-12-19'])
+    expect(payroll.period.value?.startDate).toBe('2026-12-19')
+    expect(payroll.saveStatus.value).toBe('saved')
+  })
+
+  it('leaves the workspace unchanged when a restore safety copy fails', async () => {
+    const original = sample()
+    const repository = createMemoryPayrollRepository([original])
+    const payroll = usePayroll(async () => repository)
+    await payroll.initialize()
+    const replacement: PayrollBackup = {
+      application: 'payroll-manager', version: 1, createdAt: '2026-12-28T12:00:00.000Z',
+      periods: [],
+    }
+    await expect(payroll.restoreBackup(replacement, async () => {
+      throw new Error('No disk space')
+    })).rejects.toThrow()
+    expect(payroll.period.value).toEqual(original)
+    expect(await repository.snapshotAll()).toEqual([original])
+    expect(payroll.busy.value).toBe(false)
+  })
+
 })

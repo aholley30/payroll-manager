@@ -17,3 +17,5 @@ src-tauri/gen/
 backups/
 .DS_Store
 Thumbs.db
+
+!tests/fixtures/legacy-payroll.xlsx

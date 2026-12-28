@@ -35,12 +35,7 @@ const categories = [
 ] as const
 
 const totals = computed(() => calculatePayrollTotals(props.period?.entries ?? []))
-const latest = computed(() => {
-  const rankedPeriods = new Map(
-    [...props.savedDates].sort().map((date, index) => [index, date] as const),
-  )
-  return rankedPeriods.get(0)
-})
+const latest = computed(() => [...props.savedDates].sort().at(-1))
 const hasEarlier = computed(() => props.savedDates.some(date => date < props.selectedStartDate))
 const saveMessage = computed(() => {
   if (props.saveStatus === 'saving') return 'Saving payroll…'

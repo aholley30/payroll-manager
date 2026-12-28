@@ -2,7 +2,7 @@
 
 A small, offline-first Windows application for preparing payroll reports. No account, server, or internet connection will be required to enter or access payroll data.
 
-> Development foundation only. Payroll entry, SQLite schema, reports, backups, and the Windows installer are pending; do not use this build for real payroll.
+> Development build. The payroll calculation and SQLite storage layers are implemented; payroll entry, period management, reports, backups, and the Windows installer are pending. Do not use this build for real payroll.
 
 ## Development
 
@@ -31,7 +31,7 @@ npm run tauri -- build --no-bundle
 
 The last command requires Tauri's native prerequisites. Installer bundling will be enabled in the Windows distribution ticket (#6).
 
-The scaffold contains Vue/TypeScript, shadcn-vue-compatible Zinc theme and primitives, Tailwind, theme persistence, a Tauri SQLite plugin registration, and CI. SQLite schema and repository operations are implemented separately in #2. The SQL capability is intentionally not enabled until the repository is implemented.
+The scaffold contains Vue/TypeScript, shadcn-vue-compatible Zinc theme and primitives, Tailwind, theme persistence, and CI. The native SQL plugin runs a versioned migration to create the local `sqlite:payroll-manager.db` database in Tauri’s application config/data location. The repository stores one independent, validated snapshot per pay period and enables only the SQL load, select, and execute permissions. Monetary values use integer cents, and hours are stored in hundredths of an hour; hourly earnings are rounded half-up once per check, followed by fixed pay, bonuses, and deductions. Totals sum rounded check amounts.
 
 ## Structure
 

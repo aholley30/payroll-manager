@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
-import { formatHundredths, isUnsignedDecimalInput, parseHundredths } from '@/components/payroll/format'
+import { formatHundredths, isUnsignedDecimalInput, parseHundredths } from '@/services/payrollFormat'
 
 const props = withDefaults(defineProps<{
   label: string

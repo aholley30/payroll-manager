@@ -7,7 +7,7 @@ import { calculateCheckCents } from '@/services/payroll'
 import { Button } from '@/components/ui/button'
 import ConfirmDialog from '@/components/ui/alert-dialog/ConfirmDialog.vue'
 import ScaledAmountInput from '@/components/payroll/ScaledAmountInput.vue'
-import { formatCents } from '@/components/payroll/format'
+import { formatCents } from '@/services/payrollFormat'
 
 const props = defineProps<{
   entry: PayrollEntry

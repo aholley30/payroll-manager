@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use tauri::Manager;
 use tauri_plugin_sql::{Migration, MigrationKind};
 
 fn main() {
@@ -11,6 +12,14 @@ fn main() {
     }];
 
     tauri::Builder::default()
+        // Prevent a second app process from overwriting the first process's unsaved edits.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(
             tauri_plugin_sql::Builder::default()
                 .add_migrations("sqlite:payroll-manager.db", migrations)

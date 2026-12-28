@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import Select from '@/components/ui/select/Select.vue'
 import type { DateOnly } from '@/contracts/payroll'
 import { endDateFor } from '@/services/payPeriod'
-import { formatDateRange } from '@/components/payroll/format'
+import { formatDateRange } from '@/services/payrollFormat'
 
 const props = defineProps<{
   selectedStartDate: DateOnly

@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { PayrollCategory, PayrollEntry } from '@/contracts/payroll'
 import AddPersonDialog from '@/components/payroll/AddPersonDialog.vue'
 import PayrollEntryRow from '@/components/payroll/PayrollEntryRow.vue'
-import { formatCents } from '@/components/payroll/format'
+import { formatCents } from '@/services/payrollFormat'
 
 const props = defineProps<{
   category: PayrollCategory

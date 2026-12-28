@@ -1,13 +1,15 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window permissions for opening, reading and writing the local payroll database.",
+  "description": "Main window permissions for local payroll storage and user-selected file exports.",
   "windows": ["main"],
   "permissions": [
     "core:default",
     "core:window:allow-destroy",
     "sql:allow-load",
     "sql:allow-select",
-    "sql:allow-execute"
+    "sql:allow-execute",
+    "dialog:allow-save",
+    "fs:allow-write-file"
   ]
 }

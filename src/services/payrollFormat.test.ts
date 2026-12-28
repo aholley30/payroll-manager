@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCents, formatHundredths, isUnsignedDecimalInput, parseHundredths } from '@/components/payroll/format'
+import { formatCents, formatHundredths, isUnsignedDecimalInput, parseHundredths } from '@/services/payrollFormat'
 
 describe('payroll display input', () => {
   it('parses cents or hundredths exactly', () => {

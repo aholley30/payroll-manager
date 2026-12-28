@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ArrowRight, CalendarPlus, Download } from '@lucide/vue'
+import { ArrowRight, CalendarPlus } from '@lucide/vue'
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import type { DateOnly, PayPeriod, PayrollCategory, PayrollEntry, PayrollSaveStatus } from '@/contracts/payroll'
 import { calculatePayrollTotals } from '@/services/payroll'
 import { Button } from '@/components/ui/button'
 import ConfirmDialog from '@/components/ui/alert-dialog/ConfirmDialog.vue'
+import ExportMenu from '@/components/payroll/ExportMenu.vue'
 import PayPeriodSelector from '@/components/payroll/PayPeriodSelector.vue'
 import PayrollPersonnelList from '@/components/payroll/PayrollPersonnelList.vue'
-import { formatCents } from '@/components/payroll/format'
+import { formatCents } from '@/services/payrollFormat'
 
 const props = defineProps<{
   selectedStartDate: DateOnly
@@ -51,19 +52,10 @@ const saveMessage = computed(() => {
       <h1 class="text-[28px] font-semibold tracking-tight">
         Payroll
       </h1>
-      <span title="Export to Excel or PDF will be available in a later update.">
-        <Button
-          type="button"
-          variant="outline"
-          disabled
-        >
-          <Download
-            class="size-4"
-            aria-hidden="true"
-          />
-          Export
-        </Button>
-      </span>
+      <ExportMenu
+        :period="period"
+        :disabled="busy || saveStatus !== 'saved'"
+      />
     </div>
 
     <PayPeriodSelector

@@ -6,8 +6,8 @@ import type { PayrollEntry, RateHours } from '@/contracts/payroll'
 import { calculateCheckCents } from '@/services/payroll'
 import { Button } from '@/components/ui/button'
 import ConfirmDialog from '@/components/ui/alert-dialog/ConfirmDialog.vue'
-import ScaledAmountInput from './ScaledAmountInput.vue'
-import { formatCents } from './format'
+import ScaledAmountInput from '@/components/payroll/ScaledAmountInput.vue'
+import { formatCents } from '@/components/payroll/format'
 
 const props = defineProps<{
   entry: PayrollEntry
@@ -120,27 +120,26 @@ function finishName() {
           Enter a name. Last valid name retained.
         </p>
       </div>
-      <div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
-        <template
+      <div class="space-y-3">
+        <div
           v-for="(rate, index) in entry.rateHours"
           :key="index"
+          class="grid grid-cols-2 gap-3"
         >
-          <div class="col-span-2 grid grid-cols-2 gap-3 sm:col-span-1 sm:grid-cols-1">
-            <ScaledAmountInput
-              :label="`Pay rate ${index + 1}`"
-              :value="rate.rateCents"
-              :disabled="disabled"
-              currency
-              @change="updateRate(index, 'rateCents', $event)"
-            />
-            <ScaledAmountInput
-              :label="`Hours ${index + 1}`"
-              :value="rate.hoursHundredths"
-              :disabled="disabled"
-              @change="updateRate(index, 'hoursHundredths', $event)"
-            />
-          </div>
-        </template>
+          <ScaledAmountInput
+            :label="`Pay rate ${index + 1}`"
+            :value="rate.rateCents"
+            :disabled="disabled"
+            currency
+            @change="updateRate(index, 'rateCents', $event)"
+          />
+          <ScaledAmountInput
+            :label="`Hours ${index + 1}`"
+            :value="rate.hoursHundredths"
+            :disabled="disabled"
+            @change="updateRate(index, 'hoursHundredths', $event)"
+          />
+        </div>
       </div>
       <div class="grid gap-3 sm:grid-cols-3">
         <ScaledAmountInput
@@ -162,6 +161,7 @@ function finishName() {
           :value="entry.deductionCents"
           :disabled="disabled"
           currency
+          deduction
           @change="update({ deductionCents: $event })"
         />
       </div>

@@ -16,6 +16,17 @@ export default tseslint.config(
   },
   // shadcn-vue primitives use their library's established component names.
   { files: ['src/components/ui/**/*.vue'], rules: { 'vue/multi-word-component-names': 'off' } },
-  { files: ['src/**/*.{ts,vue}'], languageOptions: { globals: globals.browser } },
+  {
+    files: ['src/**/*.{ts,vue}'],
+    languageOptions: { globals: globals.browser },
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          regex: '^(?:\\.{1,2}(?:/|$)|/|src/|[A-Za-z]:[/\\\\])',
+          message: 'Use the @/ alias for internal src imports.',
+        }],
+      }],
+    },
+  },
   { files: ['vite.config.ts', 'eslint.config.js'], languageOptions: { globals: globals.node } },
 )

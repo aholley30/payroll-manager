@@ -204,7 +204,7 @@ const saveMessage = computed(() => {
       <ConfirmDialog
         title="Create payroll?"
         :description="hasEarlier
-          ? 'Names, categories, pay rates, hours, and fixed pay will carry forward from the most recent earlier payroll. Bonuses, deductions, and notes will be cleared. Review copied hours before exporting.'
+          ? 'Names, categories, pay rates, and fixed pay will carry forward from the most recent earlier payroll. Hours worked, bonuses, deductions, and notes will be cleared.'
           : 'This will create an empty payroll for the selected period. Existing pay periods will remain unchanged.'"
         confirm-label="Create payroll"
         :disabled="busy"

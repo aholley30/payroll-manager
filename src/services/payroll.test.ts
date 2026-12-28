@@ -5,7 +5,7 @@ import {
   calculatePayrollTotals,
   createPayrollEntry,
   validatePayrollEntry,
-} from './payroll'
+} from '@/services/payroll'
 
 const entry = (overrides: Partial<PayrollEntry> = {}): PayrollEntry => ({
   ...createPayrollEntry('person-1', 'Example Worker', 'employee'),

@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { parseThemePreference, resolveTheme } from './theme'
+import { resolveTheme, toggleTheme } from '@/services/theme'
 
 describe('theme preference', () => {
-  it('uses system when no valid preference is available', () => {
-    expect(parseThemePreference(null)).toBe('system')
-    expect(parseThemePreference('unknown')).toBe('system')
+  it('defaults to the current system theme when no preference is saved', () => {
+    expect(resolveTheme(null, true)).toBe('dark')
+    expect(resolveTheme(null, false)).toBe('light')
   })
-  it('preserves supported preferences', () => {
-    expect(parseThemePreference('light')).toBe('light')
-    expect(parseThemePreference('dark')).toBe('dark')
-  })
-  it('follows the system when requested', () => {
+  it('handles invalid or legacy system preferences using the system default', () => {
+    expect(resolveTheme('unknown', false)).toBe('light')
     expect(resolveTheme('system', true)).toBe('dark')
-    expect(resolveTheme('system', false)).toBe('light')
   })
   it('respects a manual choice regardless of system', () => {
     expect(resolveTheme('dark', false)).toBe('dark')
     expect(resolveTheme('light', true)).toBe('light')
+  })
+  it('toggles between light and dark', () => {
+    expect(toggleTheme('light')).toBe('dark')
+    expect(toggleTheme('dark')).toBe('light')
   })
 })

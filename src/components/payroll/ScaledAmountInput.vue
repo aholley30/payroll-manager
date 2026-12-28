@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
-import { formatHundredths, parseHundredths } from './format'
+import { formatHundredths, isUnsignedDecimalInput, parseHundredths } from '@/components/payroll/format'
 
 const props = withDefaults(defineProps<{
   label: string
   value: number
   disabled?: boolean
   currency?: boolean
-}>(), { disabled: false, currency: false })
+  deduction?: boolean
+}>(), { disabled: false, currency: false, deduction: false })
 const emit = defineEmits<{ change: [value: number] }>()
 
 const id = useId()
@@ -20,7 +21,12 @@ watch(() => props.value, (value) => {
 })
 
 function update(event: Event) {
-  text.value = (event.target as HTMLInputElement).value
+  const input = event.target as HTMLInputElement
+  if (!isUnsignedDecimalInput(input.value)) {
+    input.value = text.value
+    return
+  }
+  text.value = input.value
   const parsed = parseHundredths(text.value)
   if (parsed !== null) emit('change', parsed)
 }
@@ -45,7 +51,7 @@ function finish() {
         v-if="currency"
         class="pl-3 text-muted-foreground"
         aria-hidden="true"
-      >$</span>
+      >{{ deduction ? '−$' : '$' }}</span>
       <input
         :id="id"
         :value="text"

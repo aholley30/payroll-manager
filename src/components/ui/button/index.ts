@@ -1,5 +1,5 @@
 import { cva, type VariantProps } from 'class-variance-authority'
-export { default as Button } from './Button.vue'
+export { default as Button } from '@/components/ui/button/Button.vue'
 
 export const buttonVariants = cva(
   'inline-flex cursor-pointer items-center justify-center gap-2 rounded-md text-base font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',

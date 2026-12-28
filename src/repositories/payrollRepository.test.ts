@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { PayPeriod, PayrollEntry, PayrollRepository } from '@/contracts/payroll'
-import { createPayrollRepository } from './payrollRepository'
+import { createPayrollRepository } from '@/repositories/payrollRepository'
 
 // The recommended Node 22+ and CI include SQLite. The app's frontend still
 // supports Node 20, where the native SQLite test module is not available.

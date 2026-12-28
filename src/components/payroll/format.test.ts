@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCents, formatHundredths, parseHundredths } from './format'
+import { formatCents, formatHundredths, isUnsignedDecimalInput, parseHundredths } from '@/components/payroll/format'
 
 describe('payroll display input', () => {
   it('parses cents or hundredths exactly', () => {
@@ -7,6 +7,15 @@ describe('payroll display input', () => {
     expect(parseHundredths(' 18.5 ')).toBe(1850)
     expect(parseHundredths('.25')).toBe(25)
     expect(parseHundredths('0')).toBe(0)
+  })
+
+  it('accepts unsigned decimal editing but rejects signs and other characters', () => {
+    for (const value of ['', '.', '10.', '12.50', '.25']) {
+      expect(isUnsignedDecimalInput(value)).toBe(true)
+    }
+    for (const value of ['-10', '−10', '+10', '1e2', '1.2.3', '$5', 'abc']) {
+      expect(isUnsignedDecimalInput(value)).toBe(false)
+    }
   })
 
   it('rejects empty, negative, imprecise and unsafe inputs', () => {

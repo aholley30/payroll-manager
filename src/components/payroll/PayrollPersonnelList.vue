@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { PayrollCategory, PayrollEntry } from '@/contracts/payroll'
-import AddPersonDialog from './AddPersonDialog.vue'
-import PayrollEntryRow from './PayrollEntryRow.vue'
-import { formatCents } from './format'
+import AddPersonDialog from '@/components/payroll/AddPersonDialog.vue'
+import PayrollEntryRow from '@/components/payroll/PayrollEntryRow.vue'
+import { formatCents } from '@/components/payroll/format'
 
 const props = defineProps<{
   category: PayrollCategory

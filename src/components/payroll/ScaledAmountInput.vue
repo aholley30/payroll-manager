@@ -49,9 +49,9 @@ function finish() {
     >
       <span
         v-if="currency"
-        class="pl-3 text-muted-foreground"
+        class="shrink-0 whitespace-nowrap pl-3 text-muted-foreground"
         aria-hidden="true"
-      >{{ deduction ? '−$' : '$' }}</span>
+      >{{ deduction ? '$ −' : '$' }}</span>
       <input
         :id="id"
         :value="text"
@@ -61,7 +61,7 @@ function finish() {
         :disabled="disabled"
         :aria-invalid="invalid"
         :aria-describedby="invalid ? `${id}-error` : undefined"
-        class="min-h-11 w-full rounded-md bg-transparent px-3 text-base tabular-nums outline-none disabled:opacity-50"
+        class="min-h-11 min-w-0 flex-1 rounded-md bg-transparent px-3 text-base tabular-nums outline-none disabled:opacity-50"
         @focus="focused = true"
         @input="update"
         @blur="finish"

@@ -212,7 +212,7 @@ function finishName() {
           <Button
             type="button"
             variant="ghost"
-            class="text-destructive hover:text-destructive"
+            class="bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"
             :disabled="disabled"
           >
             <Trash2

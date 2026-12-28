@@ -39,6 +39,14 @@ describe('PDF-derived legacy payroll Excel import', () => {
     expect(reconcileImport(parsePayrollSheet(sheet), entriesOf(parsePayrollSheet(sheet))).warnings).toEqual([])
   })
 
+  it('recognizes the accepted CONTRACTORS header alias', () => {
+    const sheet = clone()
+    sheet.cells[19]![1] = cell('CONTRACTORS')
+    const draft = parsePayrollSheet(sheet)
+    expect(draft.rows.filter(row => row.entry.category === 'contractor')).toHaveLength(6)
+    expect(reconcileImport(draft, entriesOf(draft)).warnings).toEqual([])
+  })
+
   it('identifies salary, ambiguous flat payments and actual one-hour work without guessing', () => {
     const draft = parse()
     expect(draft.rows.filter(row => row.oneHourSlots.length).map(row => row.sourceRow)).toEqual([2, 7, 22])

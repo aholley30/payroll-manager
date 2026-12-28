@@ -35,7 +35,7 @@ function findLayout(row: ImportCell[]): Layout | null {
 }
 
 function contractorHeader(row: ImportCell[], layout: Layout): boolean {
-  return row.slice(0, layout.rateStart).some(cell => label(cell.value) === '1099 CONTRACTORS')
+  return row.slice(0, layout.rateStart).some(cell => ['1099 CONTRACTORS', 'CONTRACTORS'].includes(label(cell.value)))
 }
 
 /** Accept exact decimal cells or conventional signed US dollar text, not rounded guesses. */
@@ -181,8 +181,9 @@ export function parsePayrollSheet(sheet: ImportSheet): ImportDraft {
         if (totalsSeen.has(key)) throw new Error(`Row ${sourceRow}: repeated payroll total.`)
         if (key === 'totalCents' && !seenContractor) throw new Error(`Row ${sourceRow}: grand total precedes the contractor section.`)
         const amountColumns = key === 'totalCents' ? [layout.name + 1, layout.check] : [layout.check]
+        const sequenceColumn = layout.name - 1
         const values = row.filter((cell, col) => {
-          if (col === totalIndex || col === layout!.name - 1 && sequenceNumber(cell.value)) return false
+          if (col === totalIndex || col === sequenceColumn && sequenceNumber(cell.value)) return false
           if (empty(cell.value) && cell.formula === undefined) return false
           if (!amountColumns.includes(col)) throw new Error(`Row ${sourceRow}: unexpected data in a total row.`)
           return true

@@ -4,7 +4,7 @@
 - Windows-only, local-first payroll entry and reporting for a nontechnical user. No accounts, networking, backend server, analytics, subscription, or hosted data service.
 - Use Vue 3, strict TypeScript, Vite, shadcn-vue, Tailwind CSS, Tauri 2 and SQLite. Keep Rust limited to necessary native integration.
 - The repository may be public: never commit real payroll information, employee details, databases, exports, or backups. Use fictional fixtures.
-- See GitHub issues #1–#6 for scope and acceptance criteria. Avoid adding unrelated features.
+- See GitHub issues #1–#6 and #12 for scope and acceptance criteria. Avoid adding unrelated features.
 
 ## Architecture and contracts
 - Use typed contracts for domain models, repository boundaries, validated commands and service interfaces.
@@ -20,6 +20,7 @@
 - Check amount = sum(rate × hours) + fixed pay + bonus − deduction. Use exact decimal/scaled integer calculations with explicit rounding to cents. Totals sum displayed rounded check amounts. Validate inputs and don't silently clamp negative net pay.
 - Creating the next period copies personnel, categories, pay rates, and fixed pay from the most recent earlier period; resets all hours worked, bonus and deduction. Notes are provisionally cleared pending confirmation. Never auto-create from navigation or alter another period's records.
 - Deletion is scoped to the selected payroll period, with a confirmation dialog; prior records stay intact. Historical records are provisionally editable until the user decides otherwise.
+- Initial payroll creation and every import require an explicitly selected start date; never infer dates from workbook filenames. Import one legacy-format sheet into a new on-schedule period only. Read cached cell values locally without formula evaluation; require review of fixed-pay candidates, ambiguous deductions and reported-total differences. Never silently omit nonempty worker rows or overwrite saved payroll.
 - Preserve data during updates, use durable autosave with honest save status, version migrations, and validate backup/restore. No silent data loss.
 
 ## UI

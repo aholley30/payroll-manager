@@ -12,7 +12,7 @@ const props = defineProps<{
   savedDates: DateOnly[]
   busy: boolean
 }>()
-const emit = defineEmits<{
+defineEmits<{
   select: [startDate: DateOnly]
   navigate: [direction: -1 | 1]
 }>()
@@ -29,12 +29,6 @@ const status = computed(() => !isSaved.value
   ? 'No payroll created for this period'
   : latest.value === props.selectedStartDate ? 'Latest saved payroll' : 'Previous payroll')
 
-function selectFirstStartDate(event: Event) {
-  const input = event.target as HTMLInputElement
-  if (input.value && input.validity.valid) {
-    emit('select', input.value)
-  }
-}
 </script>
 
 <template>
@@ -96,21 +90,6 @@ function selectFirstStartDate(event: Event) {
           @update:model-value="$emit('select', $event)"
         />
       </div>
-      <label
-        v-if="!latest"
-        class="flex min-w-44 flex-1 flex-col gap-1.5 text-sm font-medium"
-      >
-        First pay period start date
-        <input
-          :value="selectedStartDate"
-          :disabled="busy"
-          type="date"
-          max="9999-12-18"
-          min="0001-01-01"
-          class="min-h-11 w-full rounded-md border bg-background px-3 py-2 text-base text-foreground disabled:opacity-50"
-          @change="selectFirstStartDate"
-        >
-      </label>
       <Button
         v-if="latest && selectedStartDate !== latest"
         variant="outline"

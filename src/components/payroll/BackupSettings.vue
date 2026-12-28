@@ -16,6 +16,7 @@ const props = defineProps<{
   createBackup: (save: SaveBackupFile) => Promise<BackupSaveOutcome>
   restoreBackup: (backup: PayrollBackup, saveSafety: SaveSafetyBackup) => Promise<string>
 }>()
+const emit = defineEmits<{ 'open-import': [] }>()
 const open = ref(false)
 const working = ref(false)
 const message = ref('')
@@ -28,6 +29,11 @@ function closeSettings(value: boolean) {
   if (!value && working.value) return
   open.value = value
   if (!value) candidate.value = null
+}
+
+function openImport() {
+  closeSettings(false)
+  emit('open-import')
 }
 
 function startOperation() {
@@ -95,6 +101,7 @@ async function restore() {
   >
     <DialogTrigger as-child>
       <Button
+        id="payroll-settings-trigger"
         type="button"
         variant="outline"
         :disabled="disabled"
@@ -113,8 +120,25 @@ async function restore() {
           Settings
         </DialogTitle>
         <DialogDescription class="text-muted-foreground">
-          Back up and restore your saved payrolls.
+          Import, back up, or restore your payroll records.
         </DialogDescription>
+
+        <section class="space-y-3 rounded-md border p-4">
+          <h3 class="font-semibold">
+            Import existing payroll
+          </h3>
+          <p class="text-sm text-muted-foreground">
+            Add a new pay period from an Excel workbook without changing saved periods.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            :disabled="disabled || working"
+            @click="openImport"
+          >
+            Import from Excel
+          </Button>
+        </section>
 
         <section class="space-y-3 rounded-md border p-4">
           <h3 class="font-semibold">

@@ -6,6 +6,7 @@ import type { DateOnly, PayPeriod, PayrollCategory, PayrollEntry, PayrollSaveSta
 import { calculatePayrollTotals } from '@/services/payroll'
 import { Button } from '@/components/ui/button'
 import ConfirmDialog from '@/components/ui/alert-dialog/ConfirmDialog.vue'
+import FirstPayrollSetup from '@/components/payroll/FirstPayrollSetup.vue'
 import ExportMenu from '@/components/payroll/ExportMenu.vue'
 import PayPeriodSelector from '@/components/payroll/PayPeriodSelector.vue'
 import PayrollPersonnelList from '@/components/payroll/PayrollPersonnelList.vue'
@@ -23,7 +24,7 @@ const props = defineProps<{
 defineEmits<{
   'select-period': [startDate: DateOnly]
   navigate: [direction: -1 | 1]
-  'create-period': []
+  'create-period': [startDate?: DateOnly]
   'add-entry': [name: string, category: PayrollCategory]
   'update-entry': [entry: PayrollEntry]
   'delete-entry': [id: string]
@@ -49,7 +50,11 @@ const saveMessage = computed(() => {
 <template>
   <div class="space-y-5 sm:space-y-6">
     <div class="flex items-center justify-between gap-4">
-      <h1 class="text-[28px] font-semibold tracking-tight">
+      <h1
+        id="payroll-heading"
+        tabindex="-1"
+        class="text-[28px] font-semibold tracking-tight"
+      >
         Payroll
       </h1>
       <div class="flex flex-wrap items-start justify-end gap-2">
@@ -62,6 +67,7 @@ const saveMessage = computed(() => {
     </div>
 
     <PayPeriodSelector
+      v-if="savedDates.length"
       :selected-start-date="selectedStartDate"
       :saved-dates="savedDates"
       :busy="busy"
@@ -182,6 +188,13 @@ const saveMessage = computed(() => {
       </div>
     </template>
 
+    <FirstPayrollSetup
+      v-else-if="!savedDates.length && !busy && saveStatus !== 'error'"
+      :busy="busy"
+      @create="$emit('create-period', $event)"
+    >
+      <slot name="first-import" />
+    </FirstPayrollSetup>
     <section
       v-else-if="!busy && saveStatus !== 'error'"
       class="space-y-3 rounded-lg border bg-card px-6 py-12 text-center text-card-foreground"

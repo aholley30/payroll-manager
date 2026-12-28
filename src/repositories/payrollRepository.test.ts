@@ -20,6 +20,11 @@ const migration = readFileSync(
   'utf8',
 )
 
+const restoreMigration = readFileSync(
+  new URL('../../src-tauri/migrations/002_atomic_restore.sql', import.meta.url),
+  'utf8',
+)
+
 // Node SQLite exposes $1, $2 as named parameters; the Tauri SQL plugin
 // binds the same placeholders from an array. Both run the same SQL.
 function bindings(values: string[]) {
@@ -68,6 +73,7 @@ describe.skipIf(!sqlite)('payroll SQLite repository (real database)', () => {
     if (!sqlite) throw new Error('Node SQLite is not available.')
     database = new sqlite.DatabaseSync(':memory:')
     database.exec(migration)
+    database.exec(restoreMigration)
     repository = repositoryFor(database)
   })
 
@@ -147,6 +153,39 @@ describe.skipIf(!sqlite)('payroll SQLite repository (real database)', () => {
     database.prepare('INSERT INTO pay_periods (start_date, entries_json) VALUES (?, ?)')
       .run('2026-02-31', '[]')
     await expect(repository.listStartDates()).rejects.toThrow()
+  })
+
+  it('takes a consistent snapshot and atomically replaces all periods', async () => {
+    const first = firstPeriod()
+    const next = nextPeriod()
+    await repository.create(next)
+    await repository.create(first)
+    expect(await repository.snapshotAll()).toEqual([first, next])
+    await repository.replaceAll([{ ...next, entries: [] }])
+    expect(await repository.snapshotAll()).toEqual([{ ...next, entries: [] }])
+    expect(database.prepare('SELECT COUNT(*) AS count FROM payroll_restore_requests').get()?.count).toBe(0)
+    await repository.replaceAll([])
+    expect(await repository.snapshotAll()).toEqual([])
+  })
+
+  it('rolls back a restore if an insertion fails after the deletion', async () => {
+    const first = firstPeriod()
+    await repository.create(first)
+    // Force a database error inside the restoration trigger, past JS validation.
+    database.exec(`CREATE TRIGGER reject_example_period BEFORE INSERT ON pay_periods
+      WHEN NEW.start_date = '2026-12-19' BEGIN SELECT RAISE(ABORT, 'test failure'); END;`)
+    await expect(repository.replaceAll([nextPeriod()])).rejects.toThrow('test failure')
+    expect(await repository.snapshotAll()).toEqual([first])
+    expect(database.prepare('SELECT COUNT(*) AS count FROM payroll_restore_requests').get()?.count).toBe(0)
+  })
+
+  it('rejects malformed or duplicate histories without changing saved data', async () => {
+    const first = firstPeriod()
+    await repository.create(first)
+    await expect(repository.replaceAll([nextPeriod(), nextPeriod()])).rejects.toThrow()
+    expect(() => database.prepare('INSERT INTO payroll_restore_requests (payload) VALUES (?)')
+      .run('{}')).toThrow()
+    expect(await repository.snapshotAll()).toEqual([first])
   })
 
   it('keeps committed snapshots when a file-backed database closes and reopens', async () => {

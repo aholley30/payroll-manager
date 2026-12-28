@@ -52,10 +52,13 @@ const saveMessage = computed(() => {
       <h1 class="text-[28px] font-semibold tracking-tight">
         Payroll
       </h1>
-      <ExportMenu
-        :period="period"
-        :disabled="busy || saveStatus !== 'saved'"
-      />
+      <div class="flex flex-wrap items-start justify-end gap-2">
+        <ExportMenu
+          :period="period"
+          :disabled="busy || saveStatus !== 'saved'"
+        />
+        <slot name="settings" />
+      </div>
     </div>
 
     <PayPeriodSelector

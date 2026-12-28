@@ -29,3 +29,11 @@
 
 ## Before opening a PR
 - Keep changes scoped; run npm run lint, npm run typecheck, npm test and npm run build. Verify Windows Tauri build in CI. Report checks that could not be run and note unresolved behavior decisions. Do not merge on behalf of the user unless explicitly requested.
+
+## Code review rules
+- Review as a skeptical, independent reader. Start with the PR diff, then inspect callers, persistence boundaries, relevant tests and the linked acceptance criteria. Do not assume author intent, a green pipeline, or an implementation explanation proves correctness.
+- Prioritize specific failures: incorrect pay/deduction arithmetic or rounding, contradictory totals or exports, accidental deletion/mutation of historical payrolls, lost or out-of-order autosave writes, unsafe migrations and backup/restore, silent failures, privacy leaks, excessive native permissions, and significant regressions.
+- Treat avoidable obfuscation and over-engineering as actionable maintainability risks. Flag extra abstractions, indirection, generic wrappers, opaque or misleading names/types, hidden side effects, duplicated business rules, or disproportionate architecture only when they obscure behavior, complicate changes, or make defects more likely. Prefer a straightforward alternative; don't demand speculative cleanup or new layers.
+- Specifically check strict TypeScript contracts, simple separation of UI/services/repositories, component size and lint/test gaps; distinguish an actual risk from a minor stylistic preference. A small offline app does not need enterprise-scale patterns.
+- For each substantive finding, point to exact changed code, explain a realistic failure or maintenance scenario, severity, and the simplest viable correction. Do not manufacture findings, re-report resolved issues, or require unnecessary ceremony. Clearly distinguish verified problems from coverage gaps.
+- Review only; no automatic implementation changes, approvals, merges, or disclosure of private payroll data. 

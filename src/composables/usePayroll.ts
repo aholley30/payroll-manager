@@ -10,6 +10,7 @@ import type {
 import type { PayrollBackup, SaveBackupFile, SaveSafetyBackup } from '@/contracts/backup'
 import { backupPayroll, restorePayroll } from '@/services/payrollBackup'
 import { createPayrollEntry } from '@/services/payroll'
+import { createImportedPeriod, validateImportDate } from '@/services/payrollImport'
 import { copyPayrollPeriod, endDateFor, shiftDate, validatePayPeriod } from '@/services/payPeriod'
 
 type RepositoryLoader = () => Promise<PayrollRepository>
@@ -193,10 +194,9 @@ export function usePayroll(
     }
   }
 
-  async function createPeriod() {
+  async function createPeriod(start = selectedStartDate.value) {
     if (!repository || busy.value || period.value) return
     busy.value = true
-    const start = selectedStartDate.value
     try {
       if (!await finishSaving()) return
       const dates = (await repository.listStartDates()).sort()
@@ -207,6 +207,7 @@ export function usePayroll(
         savedDates.value = dates
         period.value = existing
       } else {
+        validateImportDate(start, dates)
         const previousStart = dates.filter(date => date < start).at(-1)
         const previous = previousStart ? await repository.get(previousStart) : null
         if (previousStart && !previous) throw new Error('Previous payroll is missing')
@@ -215,10 +216,39 @@ export function usePayroll(
         savedDates.value = [...dates, start].sort()
         period.value = next
       }
+      selectedStartDate.value = start
       saveStatus.value = 'saved'
       error.value = null
     } catch {
       error.value = 'Could not create this payroll. Your existing pay periods are unchanged. Try again.'
+    } finally {
+      busy.value = false
+    }
+  }
+
+  async function importPeriod(startDate: DateOnly, entries: PayrollEntry[]) {
+    if (!repository || busy.value) throw new Error('Payroll is busy. Try again.')
+    busy.value = true
+    try {
+      if (!await finishSaving()) throw new Error('Save your current payroll before importing.')
+      let dates: DateOnly[]
+      try {
+        dates = (await repository.listStartDates()).sort()
+      } catch {
+        throw new Error('Could not read your saved payroll dates. Nothing was imported.')
+      }
+      // Validate against fresh saved dates, not just the preview's dates.
+      const imported = createImportedPeriod(startDate, entries, dates, newId)
+      try {
+        await repository.create(imported)
+      } catch {
+        throw new Error('Could not save the imported payroll. Your previous records are unchanged.')
+      }
+      savedDates.value = [...dates, startDate].sort()
+      selectedStartDate.value = startDate
+      period.value = imported
+      saveStatus.value = 'saved'
+      error.value = null
     } finally {
       busy.value = false
     }
@@ -270,6 +300,6 @@ export function usePayroll(
   return {
     selectedStartDate, period, savedDates, saveStatus, error, busy,
     hasUnsavedChanges, initialize, selectPeriod, navigate, createPeriod,
-    addEntry, updateEntry, deleteEntry, retrySave, warnBeforeClose, createBackup, restoreBackup,
+    addEntry, updateEntry, deleteEntry, retrySave, warnBeforeClose, createBackup, restoreBackup, importPeriod,
   }
 }

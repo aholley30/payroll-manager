@@ -211,3 +211,90 @@ describe('payroll workspace', () => {
   })
 
 })
+
+describe('payroll import persistence', () => {
+  it('creates the initial imported period atomically at the explicitly chosen date, retaining fixed pay next period', async () => {
+    const memory = createMemoryPayrollRepository()
+    const payroll = usePayroll(async () => memory, '2026-12-28', () => 'imported-id')
+    await payroll.initialize()
+    const entries = sample().entries
+    await payroll.importPeriod('2026-12-05', entries)
+    expect(payroll.selectedStartDate.value).toBe('2026-12-05')
+    expect(payroll.saveStatus.value).toBe('saved')
+    expect((await memory.get('2026-12-05'))?.entries[0]).toEqual({ ...entries[0], id: 'imported-id' })
+    await payroll.navigate(1)
+    await payroll.createPeriod()
+    expect((await memory.get('2026-12-19'))?.entries[0]).toMatchObject({
+      fixedPayCents: 5000, bonusCents: 0, deductionCents: 0, notes: '',
+      rateHours: [{ rateCents: 2000, hoursHundredths: 0 }, { rateCents: 0, hoursHundredths: 0 }, { rateCents: 0, hoursHundredths: 0 }],
+    })
+  })
+
+  it('supports an explicit blank first-payroll start date', async () => {
+    const memory = createMemoryPayrollRepository()
+    const payroll = usePayroll(async () => memory, '2026-12-28')
+    await payroll.initialize()
+    await payroll.createPeriod('2026-12-05')
+    expect(payroll.selectedStartDate.value).toBe('2026-12-05')
+    expect(await memory.get('2026-12-05')).toEqual({ startDate: '2026-12-05', endDate: '2026-12-18', entries: [] })
+    expect(await memory.get('2026-12-28')).toBeNull()
+  })
+
+  it('imports a historical gap without altering existing records, rejecting duplicates and off-cycle dates', async () => {
+    const original = sample('2026-12-19')
+    const memory = createMemoryPayrollRepository([original])
+    const payroll = usePayroll(async () => memory, '2026-12-28', () => 'fresh-id')
+    await payroll.initialize()
+    await expect(payroll.importPeriod('2026-12-20', sample().entries)).rejects.toThrow('two-week schedule')
+    await expect(payroll.importPeriod('2026-12-19', sample().entries)).rejects.toThrow('already exists')
+    expect(await memory.snapshotAll()).toEqual([original])
+    await payroll.importPeriod('2026-12-05', sample().entries)
+    expect(payroll.selectedStartDate.value).toBe('2026-12-05')
+    expect(await memory.get('2026-12-19')).toEqual(original)
+    expect(await memory.listStartDates()).toEqual(['2026-12-05', '2026-12-19'])
+  })
+
+  it('does not create a blank initial period when persistence fails', async () => {
+    const memory = createMemoryPayrollRepository()
+    const repository = { ...memory, create: vi.fn().mockRejectedValue(new Error('disk full')) }
+    const payroll = usePayroll(async () => repository, '2026-12-28')
+    await payroll.initialize()
+    await expect(payroll.importPeriod('2026-12-05', sample().entries)).rejects.toThrow('Could not save')
+    expect(await memory.listStartDates()).toEqual([])
+    expect(payroll.period.value).toBeNull()
+    expect(payroll.selectedStartDate.value).toBe('2026-12-28')
+    expect(payroll.busy.value).toBe(false)
+  })
+
+  it('waits for pending edits before writing the new period and prevents additional edits while busy', async () => {
+    const memory = createMemoryPayrollRepository([sample()])
+    const gate = deferred()
+    const repository: PayrollRepository = { ...memory, async save(value) {
+      await gate.promise
+      await memory.save(value)
+    } }
+    const payroll = usePayroll(async () => repository)
+    await payroll.initialize()
+    payroll.updateEntry({ ...payroll.period.value!.entries[0]!, notes: 'Latest saved edit' })
+    const importing = payroll.importPeriod('2026-12-19', sample().entries)
+    expect(payroll.busy.value).toBe(true)
+    expect(await memory.get('2026-12-19')).toBeNull()
+    payroll.deleteEntry('example-id')
+    gate.resolve()
+    await importing
+    expect((await memory.get('2026-12-05'))?.entries[0]?.notes).toBe('Latest saved edit')
+    expect((await memory.get('2026-12-19'))?.entries).toHaveLength(1)
+  })
+
+  it('blocks import when earlier autosave fails, preserving unsaved edits', async () => {
+    const memory = createMemoryPayrollRepository([sample()])
+    const repository: PayrollRepository = { ...memory, save: vi.fn().mockRejectedValue(new Error('disk full')) }
+    const payroll = usePayroll(async () => repository)
+    await payroll.initialize()
+    payroll.updateEntry({ ...payroll.period.value!.entries[0]!, notes: 'Not yet saved' })
+    await expect(payroll.importPeriod('2026-12-19', sample().entries)).rejects.toThrow('Save your current payroll')
+    expect(payroll.period.value?.entries[0]?.notes).toBe('Not yet saved')
+    expect(payroll.saveStatus.value).toBe('error')
+    expect(await memory.listStartDates()).toEqual(['2026-12-05'])
+  })
+})

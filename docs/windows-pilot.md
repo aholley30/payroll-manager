@@ -32,9 +32,19 @@
 - [ ] Try a save location without write access; verify failure is reported rather than success.
 - [ ] With the app closed, install a newer build with the same application identifier and same Windows user. Confirm saved data and appearance remain intact. Make a backup before updating; do not select removal of app data when uninstalling.
 
+## Excel import
+
+- [ ] In a fresh fictional-data installation, the first-payroll start date is blank. Verify **Start first payroll** cannot proceed until a start date is chosen; confirm the displayed inclusive 14-day range. Test the import path with a separate empty pilot database or a safely backed-up test database.
+- [ ] Choose **Import existing payroll** and pick `tests/fixtures/legacy-payroll.xlsx`. Select December 5, 2026 as the first day. Choose fixed pay for Example Employee A and Example Contractor B, and hourly for Example Employee F. Verify 7 employees, 6 contractors (including the zero-hour workers), total $11,157.64, employee subtotal $6,828.13 and contractor subtotal $4,329.51.
+- [ ] Expand an imported worker and change an amount. Verify the recalculated check, totals and warning; correct it back and confirm reconciliation. Try incomplete/invalid amount inputs; confirmation must wait until corrected.
+- [ ] Cancel the import before saving; verify no empty payroll is created. Choose another file with the same worksheet name and verify no preview values are carried over. Repeat and confirm import. Reopen and verify all 13 workers and values.
+- [ ] Try the same range and an off-cycle range from Settings; both must be rejected. Import a different aligned historical period without replacing the latest. Start the next period and verify only fixed pay is carried as money ($4,550.00 for the fictional sample), hourly rates persist, and hours, bonus, deductions and notes reset.
+- [ ] Select an invalid/non-XLSX file and a worksheet with malformed rows; verify helpful errors with no saved changes. Cancel the native chooser and verify the preview is unchanged.
+- [ ] Test the mother's actual source workbook privately on the target computer; compare every imported name/category/amount/check and total. Review any differences before using real payroll. Never upload that file or commit it.
+
 ## Before distributing
 
-Record the Windows version, test build commit, result and any failures. Resolve issues affecting pay accuracy, restore integrity or persistence before entering real records. The one-time Excel import is tracked separately in #12 and needs the real workbook's sanitized layout; do not treat that feature as ready.
+Record the Windows version, test build commit, result and any failures. Resolve issues affecting pay accuracy, restore integrity or persistence before entering real records. The one-time Excel import (#12) is implemented for a PDF-derived layout; real workbook compatibility must be verified locally before real payroll use.
 
 ## Everyday use
 

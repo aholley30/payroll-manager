@@ -9,15 +9,17 @@ import ConfirmDialog from '@/components/ui/alert-dialog/ConfirmDialog.vue'
 import ScaledAmountInput from '@/components/payroll/ScaledAmountInput.vue'
 import { formatCents } from '@/services/payrollFormat'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   entry: PayrollEntry
   open: boolean
   disabled: boolean
-}>()
+  deletable?: boolean
+}>(), { deletable: true })
 const emit = defineEmits<{
   update: [entry: PayrollEntry]
   remove: [id: string]
   'update:open': [value: boolean]
+  validity: [valid: boolean]
 }>()
 
 const name = ref(props.entry.name)
@@ -27,6 +29,13 @@ const nameId = useId()
 const notesId = useId()
 const invalidName = computed(() => !name.value.trim())
 const amount = computed(() => calculateCheckCents(props.entry))
+const invalidAmounts = ref<Record<string, boolean>>({})
+const valid = computed(() => !invalidName.value && !updateError.value && !Object.values(invalidAmounts.value).some(Boolean))
+watch(valid, value => emit('validity', value), { immediate: true })
+
+function setAmountValidity(field: string, isValid: boolean) {
+  invalidAmounts.value[field] = !isValid
+}
 
 watch(() => props.entry.name, (value) => {
   if (!nameFocused.value) name.value = value
@@ -132,12 +141,14 @@ function finishName() {
             :disabled="disabled"
             currency
             @change="updateRate(index, 'rateCents', $event)"
+            @validity="setAmountValidity(`rate-${index}`, $event)"
           />
           <ScaledAmountInput
             :label="`Hours ${index + 1}`"
             :value="rate.hoursHundredths"
             :disabled="disabled"
             @change="updateRate(index, 'hoursHundredths', $event)"
+            @validity="setAmountValidity(`hours-${index}`, $event)"
           />
         </div>
       </div>
@@ -148,6 +159,7 @@ function finishName() {
           :disabled="disabled"
           currency
           @change="update({ fixedPayCents: $event })"
+          @validity="setAmountValidity('fixedPayCents', $event)"
         />
         <ScaledAmountInput
           label="Bonus"
@@ -155,6 +167,7 @@ function finishName() {
           :disabled="disabled"
           currency
           @change="update({ bonusCents: $event })"
+          @validity="setAmountValidity('bonusCents', $event)"
         />
         <ScaledAmountInput
           label="Deduction"
@@ -163,6 +176,7 @@ function finishName() {
           currency
           deduction
           @change="update({ deductionCents: $event })"
+          @validity="setAmountValidity('deductionCents', $event)"
         />
       </div>
       <div class="space-y-1.5">
@@ -202,6 +216,7 @@ function finishName() {
       </div>
       <div class="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
         <ConfirmDialog
+          v-if="deletable"
           title="Delete row?"
           :description="`Are you sure you want to remove ${entry.name} from this payroll? Their payment will be removed from the selected period's total. Other pay periods will not be affected.`"
           confirm-label="Delete row"
@@ -224,7 +239,7 @@ function finishName() {
         </ConfirmDialog>
         <Button
           type="button"
-          :disabled="disabled"
+          :disabled="disabled || !deletable && !valid"
           @click="$emit('update:open', false)"
         >
           Done

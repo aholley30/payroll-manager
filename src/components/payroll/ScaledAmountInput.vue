@@ -9,12 +9,13 @@ const props = withDefaults(defineProps<{
   currency?: boolean
   deduction?: boolean
 }>(), { disabled: false, currency: false, deduction: false })
-const emit = defineEmits<{ change: [value: number] }>()
+const emit = defineEmits<{ change: [value: number]; validity: [valid: boolean] }>()
 
 const id = useId()
 const focused = ref(false)
 const text = ref(formatHundredths(props.value))
 const invalid = computed(() => parseHundredths(text.value) === null)
+watch(invalid, (value) => emit('validity', !value), { immediate: true })
 
 watch(() => props.value, (value) => {
   if (!focused.value) text.value = formatHundredths(value)

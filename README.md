@@ -2,7 +2,7 @@
 
 A small, offline-first Windows application for preparing payroll reports. No account, server, or internet connection will be required to enter or access payroll data.
 
-> Development build. Payroll entry, period navigation and local autosave are implemented. Excel and PDF report generation is implemented; local backups and Windows packaging are implemented; hands-on Windows verification is pending; do not use this build for real payroll until end-to-end Windows testing is complete.
+> Development build. Payroll entry, period navigation and local autosave are implemented. Excel and PDF report generation is implemented; local backups, Excel import and Windows packaging are implemented; hands-on Windows and real workbook verification are pending; do not use this build for real payroll until end-to-end Windows testing is complete.
 
 ## Development
 
@@ -38,6 +38,12 @@ The scaffold contains Vue/TypeScript, shadcn-vue-compatible Zinc theme and primi
 Download the `payroll-manager-windows-x64` artifact from a successful CI run for the intended commit, extract the ZIP, and run the setup executable. Install for your Windows user and select **Create desktop shortcut** on the final installer page. Payroll Manager is also available in the Start menu. It needs no server or account; if the computer does not already have the Microsoft Edge WebView2 runtime, the installer may need internet access to obtain it. The installed app itself works offline.
 
 This pilot is unsigned, so Windows may show a publisher or SmartScreen warning. Only install the verified build from this repository, and do not disable Windows security protections. Use fictional payroll until the [Windows pilot checklist](docs/windows-pilot.md) has been completed.
+
+## Import an existing payroll
+
+From the first-launch screen, choose **Import existing payroll**, or open **Settings → Import from Excel**. Choose the start date manually (the app displays the 14-day range) and select a local .xlsx workbook. Select the relevant sheet if it contains multiple sheets. The importer recognizes the legacy two-section payroll layout (the fictional fixture is under `tests/fixtures/`); it never guesses from filenames or executes formulas. Review one-hour payments to distinguish salary/fixed pay from hours actually worked, and confirm ambiguous notes/deductions. Expand workers to correct payment details and compare the calculated checks/totals with the workbook. Warnings require explicit acknowledgment. Invalid or unrecognized input rows must be corrected in the source workbook before importing. Import saves a new period only; existing and off-schedule periods are rejected. One workbook/sheet per import; repeat for earlier periods as needed.
+
+The layout is reconstructed from a PDF, not verified against the original Excel file. Use trusted local workbooks smaller than 5 MB; do not import real payroll until the Windows pilot and source compatibility checks pass.
 
 ## Reports
 

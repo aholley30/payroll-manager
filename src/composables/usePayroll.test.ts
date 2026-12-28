@@ -3,11 +3,12 @@ import type { PayPeriod, PayrollRepository } from '@/contracts/payroll'
 import { createMemoryPayrollRepository } from '@/repositories/memoryPayrollRepository'
 import { createPayrollEntry } from '@/services/payroll'
 import { endDateFor } from '@/services/payPeriod'
-import { usePayroll } from './usePayroll'
+import { usePayroll } from '@/composables/usePayroll'
 
 function sample(startDate = '2026-12-05'): PayPeriod {
   const entry = createPayrollEntry('example-id', 'Example Worker', 'employee')
   entry.rateHours[0] = { rateCents: 2000, hoursHundredths: 8000 }
+  entry.fixedPayCents = 5000
   entry.bonusCents = 500
   entry.deductionCents = 1000
   entry.notes = 'One-time adjustment'
@@ -35,7 +36,7 @@ describe('payroll workspace', () => {
     expect(payroll.selectedStartDate.value).toBe('2026-12-05')
   })
 
-  it('creates an independent period carrying forward hours and resetting one-time items', async () => {
+  it('creates an independent period carrying forward rates and fixed pay while resetting hours and one-time items', async () => {
     const repository = createMemoryPayrollRepository([sample()])
     const payroll = usePayroll(async () => repository)
     await payroll.initialize()
@@ -43,15 +44,15 @@ describe('payroll workspace', () => {
     await payroll.createPeriod()
     const saved = await repository.get('2026-12-19')
     expect(saved?.entries[0]).toMatchObject({
-      name: 'Example Worker', bonusCents: 0, deductionCents: 0, notes: '',
-      rateHours: [{rateCents: 2000, hoursHundredths: 8000}, {rateCents: 0, hoursHundredths: 0}, {rateCents: 0, hoursHundredths: 0}],
+      name: 'Example Worker', fixedPayCents: 5000, bonusCents: 0, deductionCents: 0, notes: '',
+      rateHours: [{rateCents: 2000, hoursHundredths: 0}, {rateCents: 0, hoursHundredths: 0}, {rateCents: 0, hoursHundredths: 0}],
     })
     await payroll.createPeriod()
     expect(await repository.listStartDates()).toEqual(['2026-12-05', '2026-12-19'])
     payroll.deleteEntry('example-id')
     await vi.waitFor(() => expect(payroll.saveStatus.value).toBe('saved'))
     expect((await repository.get('2026-12-19'))?.entries).toEqual([])
-    expect((await repository.get('2026-12-05'))?.entries[0]?.deductionCents).toBe(1000)
+    expect((await repository.get('2026-12-05'))?.entries[0]).toMatchObject(sample().entries[0]!)
   })
 
   it('allows setting an arbitrary first period, then anchors subsequent jumps', async () => {

@@ -1,29 +1,34 @@
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import type { ThemePreference } from '@/contracts/theme'
 import { createThemeRepository } from '@/repositories/themeRepository'
-import { parseThemePreference, resolveTheme } from '@/services/theme'
+import { resolveTheme, toggleTheme } from '@/services/theme'
 
 export function useTheme() {
   const media = window.matchMedia('(prefers-color-scheme: dark)')
-  const preference = ref<ThemePreference>('system')
   const systemDark = ref(media.matches)
+  const manualPreference = ref<ThemePreference | null>(null)
   const persistenceError = ref(false)
   try {
-    preference.value = parseThemePreference(createThemeRepository(window.localStorage).load())
+    const saved = createThemeRepository(window.localStorage).load()
+    if (saved === 'light' || saved === 'dark') manualPreference.value = saved
   } catch {
     persistenceError.value = true
   }
-  const resolved = computed(() => resolveTheme(preference.value, systemDark.value))
+
+  const preference = computed(() => resolveTheme(manualPreference.value, systemDark.value))
   const onSystemChange = (event: MediaQueryListEvent) => {
     systemDark.value = event.matches
   }
+  media.addEventListener('change', onSystemChange)
+  onScopeDispose(() => media.removeEventListener('change', onSystemChange))
 
-  watch(resolved, (theme) => {
+  watch(preference, (theme) => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
   }, { immediate: true })
 
-  function setPreference(next: ThemePreference) {
-    preference.value = next
+  function toggle() {
+    const next = toggleTheme(preference.value)
+    manualPreference.value = next
     try {
       createThemeRepository(window.localStorage).save(next)
       persistenceError.value = false
@@ -32,7 +37,5 @@ export function useTheme() {
     }
   }
 
-  onMounted(() => media.addEventListener('change', onSystemChange))
-  onUnmounted(() => media.removeEventListener('change', onSystemChange))
-  return { preference, setPreference, persistenceError }
+  return { preference, toggle, persistenceError }
 }

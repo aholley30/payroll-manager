@@ -26,6 +26,11 @@ export function formatHundredths(value: number): string {
   return `${amount / 100n}.${String(amount % 100n).padStart(2, '0')}`
 }
 
+/** Allow unsigned decimal editing, including an empty or incomplete value. */
+export function isUnsignedDecimalInput(text: string): boolean {
+  return /^\d*(?:\.\d*)?$/.test(text)
+}
+
 /** Parse decimal text without floating point arithmetic or silent rounding. */
 export function parseHundredths(text: string): number | null {
   const trimmed = text.trim()

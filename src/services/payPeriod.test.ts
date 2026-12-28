@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PayPeriod } from '@/contracts/payroll'
-import { copyPayrollPeriod, endDateFor, shiftDate, validatePayPeriod } from './payPeriod'
-import { createPayrollEntry } from './payroll'
+import { copyPayrollPeriod, endDateFor, shiftDate, validatePayPeriod } from '@/services/payPeriod'
+import { createPayrollEntry } from '@/services/payroll'
 
 const previous = (): PayPeriod => ({
   startDate: '2024-02-20',
@@ -12,7 +12,7 @@ const previous = (): PayPeriod => ({
       rateHours: [
         { rateCents: 1500, hoursHundredths: 5925 },
         { rateCents: 2000, hoursHundredths: 525 },
-        { rateCents: 0, hoursHundredths: 0 },
+        { rateCents: 2500, hoursHundredths: 150 },
       ],
       fixedPayCents: 20000,
       bonusCents: 3000,
@@ -112,7 +112,7 @@ describe('copyPayrollPeriod', () => {
     })
   })
 
-  it('carries names, categories, rates, hours and fixed pay; clears one-time fields', () => {
+  it('carries names, categories, rates and fixed pay; clears all hours and one-time fields', () => {
     const prior = previous()
     const newPeriod = copyPayrollPeriod('2024-03-05', prior)
     expect(newPeriod).toEqual({
@@ -120,11 +120,13 @@ describe('copyPayrollPeriod', () => {
       endDate: '2024-03-18',
       entries: prior.entries.map((entry) => ({
         ...entry,
+        rateHours: entry.rateHours.map(slot => ({ ...slot, hoursHundredths: 0 })),
         bonusCents: 0,
         deductionCents: 0,
         notes: '',
       })),
     })
+    expect(prior.entries[0]?.rateHours[0].hoursHundredths).toBe(5925)
     expect(prior.entries[0]?.bonusCents).toBe(3000)
     expect(prior.entries[0]?.deductionCents).toBe(400)
     expect(prior.entries[0]?.notes).toBe('Example note')

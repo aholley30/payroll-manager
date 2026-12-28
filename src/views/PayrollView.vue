@@ -6,7 +6,7 @@ import type { UnlistenFn } from '@tauri-apps/api/event'
 import { openPayrollRepository } from '@/repositories/payrollRepository'
 import { createMemoryPayrollRepository } from '@/repositories/memoryPayrollRepository'
 import { usePayroll } from '@/composables/usePayroll'
-import PayrollScreen from './PayrollScreen.vue'
+import PayrollScreen from '@/views/PayrollScreen.vue'
 
 const native = isTauri()
 const preview = import.meta.env.DEV && !native

@@ -1,5 +1,5 @@
 import type { DateOnly, PayPeriod, PayrollEntry, RateHours } from '@/contracts/payroll'
-import { calculatePayrollTotals, validatePayrollEntry } from './payroll'
+import { calculatePayrollTotals, validatePayrollEntry } from '@/services/payroll'
 
 const dateOnlyFormat = /^\d{4}-\d{2}-\d{2}$/
 
@@ -60,7 +60,7 @@ export function validatePayPeriod(period: unknown): asserts period is PayPeriod 
 function copyEntry(entry: PayrollEntry): PayrollEntry {
   const copyRateHours = (slot: RateHours): RateHours => ({
     rateCents: slot.rateCents,
-    hoursHundredths: slot.hoursHundredths,
+    hoursHundredths: 0,
   })
   const [first, second, third] = entry.rateHours
   return {

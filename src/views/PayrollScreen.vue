@@ -59,6 +59,7 @@ const saveMessage = computed(() => {
       </h1>
       <div class="flex flex-wrap items-start justify-end gap-2">
         <ExportMenu
+          v-if="period"
           :period="period"
           :disabled="busy || saveStatus !== 'saved'"
         />

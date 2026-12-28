@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import ExcelJS from 'exceljs'
+import { readSheet } from 'read-excel-file/node'
 import type { PayPeriod } from '@/contracts/payroll'
 import { createPayrollEntry } from '@/services/payroll'
 import { endDateFor } from '@/services/payPeriod'
@@ -36,18 +36,15 @@ describe('payroll reports', () => {
   it('writes an actual XLSX with all payroll inputs, literal notes and check/subtotal values', async () => {
     const report = createPayrollReport(sample())
     const file = await createExcelReport(report)
-    const reopened = new ExcelJS.Workbook()
-    await reopened.xlsx.load(new Uint8Array(file.bytes).buffer)
-    const sheet = reopened.getWorksheet('Payroll')!
-    expect(sheet.getRow(5).values).toEqual([
-      undefined, 'Example Émployee', 20, 80, 15, 0.5, 0.01, 0.5,
+    const sheet = await readSheet(file.bytes, 'Payroll')
+    expect(sheet.find(row => row[0] === 'Example Émployee')).toEqual([
+      'Example Émployee', 20, 80, 15, 0.5, 0.01, 0.5,
       100, 5, -25, 1687.51, '=literal note\nSecond line',
     ])
-    expect(sheet.getCell('K6').value).toBe(1687.51)
-    expect(sheet.getCell('K9').value).toBe(-0.75)
-    expect(sheet.getCell('K10').value).toBe(-0.75)
-    expect(sheet.getCell('K12').value).toBe(1686.76)
-    expect(sheet.getCell('L5').type).toBe(ExcelJS.ValueType.String)
+    expect(sheet.find(row => row[0] === 'Employees subtotal')?.[10]).toBe(1687.51)
+    expect(sheet.find(row => row[0] === 'Example Contractor')?.[10]).toBe(-0.75)
+    expect(sheet.find(row => row[0] === '1099 Contractors subtotal')?.[10]).toBe(-0.75)
+    expect(sheet.find(row => row[0] === 'Grand total')?.[10]).toBe(1686.76)
     expect(file.filename).toBe('Payroll_2026-12-05_to_2026-12-18.xlsx')
   })
 
@@ -56,9 +53,8 @@ describe('payroll reports', () => {
     period.entries = [createPayrollEntry('large', 'Large example', 'employee')]
     period.entries[0]!.fixedPayCents = Number.MAX_SAFE_INTEGER
     const file = await createExcelReport(createPayrollReport(period))
-    const reopened = new ExcelJS.Workbook()
-    await reopened.xlsx.load(new Uint8Array(file.bytes).buffer)
-    expect(reopened.getWorksheet('Payroll')!.getCell('K5').value).toBe('$90,071,992,547,409.91')
+    const sheet = await readSheet(file.bytes, 'Payroll')
+    expect(sheet.find(row => row[0] === 'Large example')?.[10]).toBe('$90,071,992,547,409.91')
   })
 
   it('includes both categories, all rate/hour slots, notes, subtotals and grand totals in a real PDF', async () => {

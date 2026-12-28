@@ -6,6 +6,7 @@ import type { UnlistenFn } from '@tauri-apps/api/event'
 import { openPayrollRepository } from '@/repositories/payrollRepository'
 import { createMemoryPayrollRepository } from '@/repositories/memoryPayrollRepository'
 import { usePayroll } from '@/composables/usePayroll'
+import BackupSettings from '@/components/payroll/BackupSettings.vue'
 import PayrollScreen from '@/views/PayrollScreen.vue'
 
 const native = isTauri()
@@ -70,5 +71,14 @@ onUnmounted(() => {
     @update-entry="payroll.updateEntry"
     @delete-entry="payroll.deleteEntry"
     @retry-save="payroll.retrySave"
-  />
+  >
+    <template #settings>
+      <BackupSettings
+        v-if="native"
+        :disabled="busy || saveStatus === 'error'"
+        :create-backup="payroll.createBackup"
+        :restore-backup="payroll.restoreBackup"
+      />
+    </template>
+  </PayrollScreen>
 </template>

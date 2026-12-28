@@ -4,12 +4,20 @@ use tauri::Manager;
 use tauri_plugin_sql::{Migration, MigrationKind};
 
 fn main() {
-    let migrations = vec![Migration {
-        version: 1,
-        description: "create_pay_periods",
-        sql: include_str!("../migrations/001_create_pay_periods.sql"),
-        kind: MigrationKind::Up,
-    }];
+    let migrations = vec![
+        Migration {
+            version: 1,
+            description: "create_pay_periods",
+            sql: include_str!("../migrations/001_create_pay_periods.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 2,
+            description: "atomic_restore",
+            sql: include_str!("../migrations/002_atomic_restore.sql"),
+            kind: MigrationKind::Up,
+        },
+    ];
 
     tauri::Builder::default()
         // Prevent a second app process from overwriting the first process's unsaved edits.

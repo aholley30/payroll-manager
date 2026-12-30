@@ -243,7 +243,7 @@ async function save() {
             Review {{ unresolved }} {{ unresolved === 1 ? 'worker' : 'workers' }} before importing.
           </p>
           <p class="text-sm text-muted-foreground">
-            Expand a worker to review or correct their pay details.
+            Expand a worker to review or correct their pay details. Warnings do not prevent importing once reviewed.
           </p>
           <section
             v-for="category in categories"
@@ -287,10 +287,10 @@ async function save() {
           </p>
           <section
             v-if="summary?.warnings.length"
-            class="space-y-3 rounded-md border border-destructive/60 p-4"
+            class="space-y-3 rounded-md border border-amber-400/70 bg-amber-50/50 p-4 dark:border-amber-600/70 dark:bg-amber-950/20"
           >
             <h3 class="font-semibold">
-              Review differences and warnings
+              Review {{ summary.warnings.length }} {{ summary.warnings.length === 1 ? 'warning' : 'warnings' }}
             </h3>
             <ul class="list-disc space-y-1 pl-5 text-sm">
               <li
@@ -307,7 +307,7 @@ async function save() {
                 :disabled="working || disabled"
                 class="mt-1 size-5 shrink-0"
               >
-              I reviewed these warnings and want to save the calculated amounts shown.
+              I reviewed these warnings and want to import the calculated amounts shown.
             </label>
           </section>
         </template>

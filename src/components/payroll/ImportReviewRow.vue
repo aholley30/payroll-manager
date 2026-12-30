@@ -47,7 +47,16 @@ function reviewAgain() {
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-md border">
+  <div
+    class="overflow-hidden rounded-md border"
+    :class="{ 'border-destructive/70 ring-1 ring-destructive/20': !reviewed || !editorValid }"
+  >
+    <p
+      v-if="!reviewed || !editorValid"
+      class="border-b border-destructive/30 bg-destructive/5 px-4 py-2 text-sm font-semibold text-destructive"
+    >
+      Review required
+    </p>
     <div
       v-if="row.inputWarnings.length"
       class="space-y-1 border-b bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100"

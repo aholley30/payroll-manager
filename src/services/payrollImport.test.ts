@@ -101,24 +101,87 @@ describe('PDF-derived legacy payroll Excel import', () => {
     expect(draft.rows).toHaveLength(13)
   })
 
-  it.each([['negative rate', 2, -10], ['too much precision', 3, 2.001], ['unknown cell', 11, 'extra'], ['bad bonus', 8, true]] as const)(
-    'rejects %s with a source row instead of dropping data', (_label, column, value) => {
+  it('accepts a repeated contractor header missing check and notes columns', () => {
+    const sheet = clone()
+    sheet.cells[19]![9] = cell(null)
+    sheet.cells[19]![10] = cell(null)
+    const draft = parsePayrollSheet(sheet)
+    expect(draft.rows).toHaveLength(13)
+    expect(draft.rows.filter(row => row.entry.category === 'contractor')).toHaveLength(6)
+    expect(draft.warnings).toEqual([expect.stringContaining('missing repeated contractor check heading')])
+    expect(reconcileImport(draft, entriesOf(draft)).totals.totalCents).toBe(1115764)
+  })
+
+  it('skips unnamed unused template rows with old rates, zero hours and zero checks', () => {
+    const sheet = clone()
+    sheet.cells[8]![2] = cell(20)
+    sheet.cells[8]![3] = cell(0)
+    sheet.cells[8]![9] = { value: 0, formula: 'C9*D9' }
+    const draft = parsePayrollSheet(sheet)
+    expect(draft.rows).toHaveLength(13)
+    expect(draft.warnings).toEqual([expect.stringContaining('unused row with no worker name or payment')])
+    expect(reconcileImport(draft, entriesOf(draft)).totals.totalCents).toBe(1115764)
+  })
+
+  it.each([['negative rate', 2, -10], ['unknown cell', 11, 'extra'], ['bad bonus', 8, true]] as const)(
+    'preserves named workers with %s and warns about the source data', (_label, column, value) => {
       const sheet = clone()
       sheet.cells[2]![column] = cell(value)
-      expect(() => parsePayrollSheet(sheet)).toThrow('Row 3:')
+      const draft = parsePayrollSheet(sheet)
+      const row = draft.rows[1]!
+      expect(draft.rows).toHaveLength(13)
+      expect(row.inputWarnings).toEqual(expect.arrayContaining([expect.stringContaining('Row 3:')]))
+      expect(reconcileImport(draft, entriesOf(draft)).warnings).toEqual(expect.arrayContaining(row.inputWarnings))
+      if (column === 2) expect(row.entry.rateHours[0].rateCents).toBe(0)
+      if (column === 8) expect(row.entry.bonusCents).toBe(0)
     },
   )
 
-  it('rejects unnamed paid rows, absent rate, missing input cache, and unsupported worksheets', () => {
+  it('rounds extra decimal places explicitly and flags the change', () => {
+    const sheet = clone()
+    sheet.cells[2]![3] = cell(2.005)
+    const draft = parsePayrollSheet(sheet)
+    expect(draft.rows[1]?.entry.rateHours[0].hoursHundredths).toBe(201)
+    expect(draft.rows[1]?.inputWarnings).toEqual([expect.stringContaining('rounded to two decimal places')])
+  })
+
+  it('allows missing rate or formula cache to be corrected in the preview', () => {
+    const sheet = clone()
+    sheet.cells[2]![2] = { value: null, formula: 'A1' }
+    const draft = parsePayrollSheet(sheet)
+    const row = draft.rows[1]!
+    expect(row.entry.rateHours[0].rateCents).toBe(0)
+    expect(row.inputWarnings).toEqual(expect.arrayContaining([
+      expect.stringContaining('no cached value'),
+      expect.stringContaining('zero or missing pay rate'),
+    ]))
+    const corrected = entriesOf(draft)
+    corrected[1]!.rateHours[0].rateCents = 2000
+    let id = 0
+    expect(() => createImportedPeriod('2026-12-05', corrected, [], () => String(++id))).not.toThrow()
+  })
+
+  it('still rejects an unnamed row with actual payment data and unsupported worksheets', () => {
     const sheet = clone()
     sheet.cells[2]![1] = cell(null)
     expect(() => parsePayrollSheet(sheet)).toThrow('no worker name')
-    sheet.cells[2]![1] = cell('Worker')
-    sheet.cells[2]![2] = cell(null)
-    expect(() => parsePayrollSheet(sheet)).toThrow('no corresponding pay rate')
-    sheet.cells[2]![2] = { value: null, formula: 'A1' }
-    expect(() => parsePayrollSheet(sheet)).toThrow('no cached value')
     expect(() => parsePayrollSheet({ sheet: 'Unknown', cells: [[cell('Something else')]] })).toThrow('column headings')
+    // A contractor header with a missing check heading is only accepted when
+    // it matches a preceding employee layout, not in an unknown worksheet.
+    const onlyContractors = clone()
+    onlyContractors.cells = onlyContractors.cells.slice(19)
+    onlyContractors.cells[0]![9] = cell(null)
+    expect(() => parsePayrollSheet(onlyContractors)).toThrow('column headings')
+  })
+
+  it('identifies a workbook check that appears to exclude a deduction', () => {
+    const sheet = clone()
+    sheet.cells[4]![9] = cell(650)
+    const draft = parsePayrollSheet(sheet)
+    const { warnings } = reconcileImport(draft, entriesOf(draft))
+    expect(warnings).toEqual(expect.arrayContaining([
+      expect.stringContaining('workbook check appears not to subtract the deduction'),
+    ]))
   })
 
   it('rejects a malformed subtotal instead of treating paid workers as totals', () => {

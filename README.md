@@ -4,6 +4,33 @@ A small, offline-first Windows application for preparing payroll reports. No acc
 
 > Development build. Payroll entry, period navigation and local autosave are implemented. Excel and PDF report generation is implemented; local backups, Excel import and Windows packaging are implemented; hands-on Windows and real workbook verification are pending; do not use this build for real payroll until end-to-end Windows testing is complete.
 
+## Download for Windows
+
+**[Download Payroll Manager for Windows (GitHub Releases)](https://github.com/aholley30/payroll-manager/releases)**
+
+1. Open the newest pilot release and look under **Assets**.
+2. Download `payroll-manager-windows-x64.exe`, then run it on a 64-bit Windows computer. (No ZIP extraction or GitHub account is needed for a public release.)
+3. Install for your Windows user. Choose **Create desktop shortcut** on the final installer page, or launch Payroll Manager from the Start menu.
+
+The Windows pilot installer is unsigned; Windows may warn about an unknown publisher. Only use the installer from this repository and do not disable Windows security protections. If the Microsoft Edge WebView2 runtime is missing, setup may need internet access to install it. The app itself works offline.
+
+If no release has been published yet, use the CI installer as described in the [Windows pilot checklist](docs/windows-pilot.md). Test with fictional payroll until the checklist is complete.
+
+## Screenshots
+
+These screenshots show the browser preview using fictional employees and payroll figures. The installed Windows app provides import and backup through Settings instead of the preview's import shortcut.
+
+**Payroll overview**
+
+![Light-mode payroll overview showing the pay-period range, totals, employee and contractor tabs, and collapsible worker list](docs/screenshots/payroll-overview.jpg)
+
+<details>
+<summary><strong>Employee editor in dark mode</strong></summary>
+
+![Dark-mode employee editor showing three pay rate and hours pairs, fixed pay, bonus, deduction, and calculated check amount](docs/screenshots/employee-editor-dark.jpg)
+
+</details>
+
 ## Development
 
 Install Node.js 22 LTS (22.13 or newer) and npm. For Tauri on Windows, also install the Rust stable MSVC toolchain, Visual Studio Build Tools with Desktop development with C++, and Microsoft Edge WebView2 Runtime if missing.
@@ -29,15 +56,9 @@ npm run build
 npm run tauri -- build --no-bundle
 ```
 
-The last command requires Tauri's native prerequisites. To build the Windows NSIS installer, use `npm run tauri -- build --bundles nsis` on Windows. CI also builds and uploads this installer. See the [Windows pilot checklist](docs/windows-pilot.md) for installation and validation.
+The last command requires Tauri's native prerequisites. To build the Windows NSIS installer, use `npm run tauri -- build --bundles nsis` on Windows. CI also builds and uploads this installer for development testing. See [Publishing Windows pilot releases](docs/windows-pilot.md#publishing-windows-pilot-releases) for the release workflow and the rest of the checklist for installation and validation.
 
 The scaffold contains Vue/TypeScript, shadcn-vue-compatible Zinc theme and primitives, Tailwind, theme persistence, and CI. The native SQL plugin runs a versioned migration to create the local `sqlite:payroll-manager.db` database in Tauri’s application config/data location. The repository stores one independent, validated snapshot per pay period and enables only the SQL load, select, and execute permissions. Monetary values use integer cents, and hours are stored in hundredths of an hour; hourly earnings are rounded half-up once per check, followed by fixed pay, bonuses, and deductions. Totals sum rounded check amounts. The workspace serializes automatic saves, prevents period navigation while unsaved changes have failed to persist, and intercepts normal window close while saving. The native single-instance plugin prevents two app processes from editing the same local database independently.
-
-## Install on Windows (pilot)
-
-Download the `payroll-manager-windows-x64` artifact from a successful CI run for the intended commit, extract the ZIP, and run the setup executable. Install for your Windows user and select **Create desktop shortcut** on the final installer page. Payroll Manager is also available in the Start menu. It needs no server or account; if the computer does not already have the Microsoft Edge WebView2 runtime, the installer may need internet access to obtain it. The installed app itself works offline.
-
-This pilot is unsigned, so Windows may show a publisher or SmartScreen warning. Only install the verified build from this repository, and do not disable Windows security protections. Use fictional payroll until the [Windows pilot checklist](docs/windows-pilot.md) has been completed.
 
 ## Import an existing payroll
 

@@ -1,0 +1,91 @@
+name: Publish Windows pilot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: payroll-manager-release
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Require main
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "Publish only from main." >&2
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate release version
+        id: version
+        run: |
+          version=$(node --input-type=commonjs <<'JS'
+          const fs = require('node:fs');
+          const pkg = require('./package.json');
+          const lock = require('./package-lock.json');
+          const tauri = require('./src-tauri/tauri.conf.json');
+          const cargo = fs.readFileSync('src-tauri/Cargo.toml', 'utf8')
+            .match(/^version\s*=\s*"([^"]+)"/m)?.[1];
+          if (!/^\d+\.\d+\.\d+$/.test(pkg.version) ||
+              [lock.version, lock.packages[''].version, tauri.version, cargo]
+                .some(version => version !== pkg.version)) {
+            throw new Error('Release versions must match and use MAJOR.MINOR.PATCH.');
+          }
+          console.log(pkg.version);
+          JS
+          )
+          tag="v$version"
+          existing_tag=$(git ls-remote --tags origin "refs/tags/$tag")
+          if [[ -n "$existing_tag" ]]; then
+            echo "Tag $tag already exists. Choose a new version." >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  checks:
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: [validate, checks]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: payroll-manager-windows-x64
+          path: installer
+      - name: Prepare release assets
+        run: |
+          shopt -s nullglob globstar
+          installers=(installer/**/*-setup.exe)
+          if [[ ${#installers[@]} -ne 1 || ! -s "${installers[0]}" ]]; then
+            echo "Expected exactly one nonempty Windows installer." >&2
+            exit 1
+          fi
+          cp "${installers[0]}" payroll-manager-windows-x64.exe
+          sha256sum payroll-manager-windows-x64.exe > payroll-manager-windows-x64.exe.sha256
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.validate.outputs.tag }}
+        run: |
+          git push origin "$GITHUB_SHA:refs/tags/$TAG"
+          gh release create "$TAG" \
+            payroll-manager-windows-x64.exe payroll-manager-windows-x64.exe.sha256 \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+            --title "Payroll Manager $TAG (Windows pilot)" \
+            --generate-notes \
+            --notes "Download payroll-manager-windows-x64.exe under Assets. This installer is unsigned. Test with fictional payroll before relying on it for real payroll."

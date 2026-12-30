@@ -4,8 +4,8 @@
 
 ## Installation
 
-1. Obtain the `payroll-manager-windows-x64` artifact from a successful **CI** run for the intended commit. In GitHub Actions, select that run and download the named artifact.
-2. Extract the ZIP and verify that the setup executable comes from that run. The installer is unsigned; Windows may warn about an unknown publisher. Do not disable SmartScreen or other Windows security features.
+1. Open [GitHub Releases](https://github.com/aholley30/payroll-manager/releases), select the intended pilot version, and download `payroll-manager-windows-x64.exe` under **Assets**. Use the optional SHA-256 checksum to verify the download.
+2. Verify that the setup executable comes from this repository’s release. The installer is unsigned; Windows may warn about an unknown publisher. Do not disable SmartScreen or other Windows security features. If testing an unreleased commit, download the `payroll-manager-windows-x64` artifact from its successful **CI** run and extract the ZIP instead.
 3. Run setup as the intended Windows user. Choose **Create desktop shortcut** on the finish page. Check that the desktop shortcut and Start menu entry open the app. If WebView2 is missing, setup may require internet access to install Microsoft's runtime.
 4. Disconnect the network and verify that the installed app still opens and works. No account or server should be required.
 
@@ -50,3 +50,12 @@ Record the Windows version, test build commit, result and any failures. Resolve 
 ## Everyday use
 
 Open the desktop shortcut, select a payroll date range, enter hours and amounts, use the Employees and 1099 Contractors tabs, add/remove people, and wait for "All changes saved." Use **Start next payroll** for the next period, **Export** for reports, and **Settings → Save backup** to protect all history. Store backup files securely, separately from the computer.
+
+
+## Publishing Windows pilot releases
+
+1. Merge the intended changes into `main`. For subsequent versions, update the version consistently in `package.json`, `package-lock.json` (including its root package), `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json` before merging. Use a new version for each release.
+2. Open **Actions → Publish Windows pilot → Run workflow**, choose `main`, and run it. The workflow reuses CI to run frontend checks and build the Windows installer from that exact commit.
+3. After all checks pass, the workflow creates a versioned Git tag and publishes a prerelease containing the standalone Windows x64 installer and its SHA-256 checksum. Find it on [GitHub Releases](https://github.com/aholley30/payroll-manager/releases). Share that release page, not the CI artifact link.
+
+The workflow does not replace previous releases or publish automatically when a pull request is merged. If publishing fails after a tag or draft release has been created, inspect the tag and draft in GitHub before trying again; never overwrite an existing published version. Pilots stay marked as prereleases until hands-on Windows verification is complete.

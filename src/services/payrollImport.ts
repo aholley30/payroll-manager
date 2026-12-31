@@ -5,7 +5,7 @@ import { endDateFor, validatePayPeriod } from '@/services/payPeriod'
 import { calculateCheckCents, calculatePayrollTotals, createPayrollEntry } from '@/services/payroll'
 import { formatCents, parseHundredths } from '@/services/payrollFormat'
 
-const headerLabels = ['PAYRATE 1', 'HOURS', 'PAYRATE 2', 'HOURS', 'PAYRATE 3', 'HOURS', 'BONUS', 'CHECK AMOUNT']
+const headerLabels = ['PAYRATE 1', 'HOURS', 'PAYRATE 2', 'HOURS', 'PAYRATE 3', 'HOURS', 'BONUS']
 type Layout = { rateStart: number; name: number; check: number; notes: number }
 
 function label(value: unknown): string {
@@ -20,26 +20,33 @@ function empty(value: unknown): boolean {
   return value === null || value === undefined || typeof value === 'string' && value.trim() === ''
 }
 
-function findLayout(row: ImportCell[]): Layout | null {
+function findLayout(row: ImportCell[], preceding: Layout | null): Layout | null {
   const start = row.findIndex((cell, index) => index > 0 && normalizedHeader(cell.value) === 'PAYRATE 1'
     && headerLabels.every((heading, offset) => normalizedHeader(row[index + offset]?.value) === heading))
   if (start < 0) return null
   const name = start - 1
   const check = start + 7
   const notes = check + 1
+  const checkHeading = label(row[check]?.value)
   const nameHeading = label(row[name]?.value)
   const noteHeading = label(row[notes]?.value)
   if (nameHeading && !['NAME', 'EMPLOYEE', 'EMPLOYEES', '1099 CONTRACTORS', 'CONTRACTORS'].includes(nameHeading)) return null
   if (noteHeading && !['NOTES/DEDUCTIONS', 'NOTES / DEDUCTIONS'].includes(noteHeading)) return null
-  return { rateStart: start, name, check, notes }
+  const layout = { rateStart: start, name, check, notes }
+  // Some legacy workbooks omit repeated headings in the contractor section.
+  // Reuse the employee layout only for an explicitly labeled contractor header
+  // in the same columns; never infer a missing check column from an unknown sheet.
+  if (checkHeading !== 'CHECK AMOUNT'
+    && !(empty(row[check]?.value) && preceding?.check === check && contractorHeader(row, layout))) return null
+  return layout
 }
 
 function contractorHeader(row: ImportCell[], layout: Layout): boolean {
   return row.slice(0, layout.rateStart).some(cell => ['1099 CONTRACTORS', 'CONTRACTORS'].includes(label(cell.value)))
 }
 
-/** Accept exact decimal cells or conventional signed US dollar text, not rounded guesses. */
-function signedAmount(value: unknown, currency: boolean): number | null {
+/** Accept decimal cells or conventional signed US dollar text. */
+function amountText(value: unknown, currency: boolean): string | null {
   if (typeof value !== 'number' && typeof value !== 'string') return null
   let text = String(value).trim().replace(/^−/, '-')
   const negative = text.startsWith('-')
@@ -47,23 +54,53 @@ function signedAmount(value: unknown, currency: boolean): number | null {
   if (currency) {
     text = text.replace(/^\$/, '')
     if (text.includes(',')) {
-      if (!/^\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$/.test(text)) return null
+      if (!/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(text)) return null
       text = text.replaceAll(',', '')
     }
   }
-  const amount = parseHundredths(text)
+  return negative ? `-${text}` : text
+}
+
+function signedAmount(value: unknown, currency: boolean): number | null {
+  const text = amountText(value, currency)
+  if (text === null) return null
+  const negative = text.startsWith('-')
+  const amount = parseHundredths(negative ? text.slice(1) : text)
   return amount === null ? null : negative ? -amount : amount
+}
+
+/** Explicit half-up rounding when a spreadsheet uses more than two decimals. */
+function roundInput(value: unknown, currency: boolean): number | null {
+  const text = amountText(value, currency)
+  const match = text?.match(/^(\d*)\.(\d{3,})$/)
+  if (!match) return null
+  const [, whole, fraction] = match
+  const truncated = parseHundredths(`${whole || '0'}.${fraction!.slice(0, 2)}`)
+  if (truncated === null) return null
+  const rounded = truncated + (Number(fraction![2]) >= 5 ? 1 : 0)
+  return Number.isSafeInteger(rounded) ? rounded : null
 }
 
 function readInput(cell: ImportCell | undefined, name: string, row: number, warnings: string[], currency: boolean): number {
   if (cell?.formula !== undefined) {
-    if (empty(cell.value)) throw new Error(`Row ${row}: ${name} has no cached value. Recalculate and save the workbook.`)
+    if (empty(cell.value)) {
+      warnings.push(`Row ${row}: ${name} has no cached value; set to zero for review. Correct it if needed.`)
+      return 0
+    }
     warnings.push(`Row ${row}: ${name} is a cached formula result. Verify the value.`)
   }
   if (empty(cell?.value)) return 0
   const amount = signedAmount(cell?.value, currency)
+  if (amount === null) {
+    const rounded = roundInput(cell?.value, currency)
+    if (rounded !== null) {
+      warnings.push(`Row ${row}: ${name} was rounded to two decimal places. Verify the value.`)
+      return rounded
+    }
+  }
   if (amount === null || amount < 0) {
-    throw new Error(`Row ${row}: ${name} must be a nonnegative number with at most two decimal places.`)
+    warnings.push(`Row ${row}: ${name} (${String(cell?.value).slice(0, 80)}) is not a supported nonnegative amount; set to zero for review. Correct it if needed.`)
+    return 0
   }
   return amount
 }
@@ -77,6 +114,20 @@ function reportedAmount(cell: ImportCell | undefined): number | null {
   return signedAmount(cell?.value, true)
 }
 
+/** A numbered template row may have an old rate but no hours, bonus or check. */
+function isUnusedWorkerRow(row: ImportCell[], layout: Layout): boolean {
+  const blankOrZero = (cell: ImportCell | undefined, currency: boolean) =>
+    (empty(cell?.value) && cell?.formula === undefined) || signedAmount(cell?.value, currency) === 0
+  const rateOrBlank = (cell: ImportCell | undefined) =>
+    (empty(cell?.value) && cell?.formula === undefined) || (signedAmount(cell?.value, true) ?? -1) >= 0
+  const check = row[layout.check]
+  return [0, 1, 2].every(index => rateOrBlank(row[layout.rateStart + index * 2])
+    && blankOrZero(row[layout.rateStart + index * 2 + 1], false))
+    && blankOrZero(row[layout.check - 1], true)
+    && blankOrZero(row[layout.notes], true)
+    && (empty(check?.value) || reportedAmount(check) === 0 || check?.value === '-')
+}
+
 function parseWorker(row: ImportCell[], layout: Layout, category: PayrollCategory, sourceRow: number, warnings: string[]): ImportRow | null {
   const { name, rateStart, check, notes } = layout
   const unexpected = row.some((cell, col) => {
@@ -85,53 +136,58 @@ function parseWorker(row: ImportCell[], layout: Layout, category: PayrollCategor
     if (col === name - 1 && sequenceNumber(cell.value)) return false
     return !empty(cell.value) || cell.formula !== undefined
   })
-  if (unexpected) throw new Error(`Row ${sourceRow}: unexpected data outside the payroll columns.`)
   const nameCell = row[name]
   if (empty(nameCell?.value)) {
-    const hasInput = row.slice(rateStart, check).some(cell => !empty(cell.value) || cell.formula !== undefined)
-    const hasAdjustment = !empty(row[notes]?.value) || row[notes]?.formula !== undefined
-    const reported = reportedAmount(row[check])
-    if (!hasInput && !hasAdjustment && !nameCell?.formula
-      && (reported === 0 || empty(row[check]?.value) || row[check]?.value === '-')) return null
-    throw new Error(`Row ${sourceRow}: payment data has no worker name.`)
+    if (!unexpected && !nameCell?.formula && isUnusedWorkerRow(row, layout)) {
+      if (row.slice(rateStart, check).some(cell => !empty(cell.value) || cell.formula !== undefined)
+        || (row[check]?.formula !== undefined && empty(row[check]?.value))) {
+        warnings.push(`Row ${sourceRow}: unused row with no worker name or payment was skipped.`)
+      }
+      return null
+    }
+    throw new Error(`Row ${sourceRow}: payment data has no worker name. Add the name before importing.`)
   }
-  if (typeof nameCell?.value !== 'string' || nameCell.formula !== undefined || !nameCell.value.trim()) {
+  if (typeof nameCell?.value !== 'string' || !nameCell.value.trim()) {
     throw new Error(`Row ${sourceRow}: expected a worker name as text.`)
   }
 
+  const inputWarnings: string[] = []
+  if (unexpected) inputWarnings.push(`Row ${sourceRow}: extra data outside the recognized payroll columns was not imported. Review the workbook.`)
+  if (nameCell.formula !== undefined) inputWarnings.push(`Row ${sourceRow}: worker name is a cached formula result. Verify the name.`)
   const entry = createPayrollEntry(`import-row-${sourceRow}`, nameCell.value, category)
   for (const index of [0, 1, 2] as const) {
     const rate = row[rateStart + index * 2]
     const hours = row[rateStart + index * 2 + 1]
-    const rateCents = readInput(rate, `pay rate ${index + 1}`, sourceRow, warnings, true)
-    const hoursHundredths = readInput(hours, `hours ${index + 1}`, sourceRow, warnings, false)
-    if (empty(rate?.value) && hoursHundredths > 0) throw new Error(`Row ${sourceRow}: hours have no corresponding pay rate.`)
-    if (rateCents > 0 && empty(hours?.value)) warnings.push(`Row ${sourceRow}: blank hours ${index + 1} treated as zero.`)
+    const rateCents = readInput(rate, `pay rate ${index + 1}`, sourceRow, inputWarnings, true)
+    const hoursHundredths = readInput(hours, `hours ${index + 1}`, sourceRow, inputWarnings, false)
+    if (rateCents === 0 && hoursHundredths > 0) inputWarnings.push(`Row ${sourceRow}: hours ${index + 1} have a zero or missing pay rate. Review the rate.`)
+    if (rateCents > 0 && empty(hours?.value)) inputWarnings.push(`Row ${sourceRow}: blank hours ${index + 1} treated as zero.`)
     entry.rateHours[index] = { rateCents, hoursHundredths }
   }
-  entry.bonusCents = readInput(row[check - 1], 'bonus', sourceRow, warnings, true)
+  entry.bonusCents = readInput(row[check - 1], 'bonus', sourceRow, inputWarnings, true)
   const adjustment = row[notes]
   let adjustmentNeedsReview = false
   if (!empty(adjustment?.value)) {
     if (typeof adjustment?.value !== 'string' && typeof adjustment?.value !== 'number') {
-      throw new Error(`Row ${sourceRow}: notes/deductions must be text or an amount.`)
+      inputWarnings.push(`Row ${sourceRow}: unsupported notes/deductions value was preserved as text. Review the deduction.`)
     }
-    const amount = signedAmount(adjustment.value, true)
+    const amount = signedAmount(adjustment?.value, true)
     if (amount !== null && amount <= 0) {
       entry.deductionCents = Math.abs(amount)
     } else {
-      entry.notes = String(adjustment.value)
+      entry.notes = String(adjustment?.value)
       // Numbers or mixed text containing a number might encode a deduction.
       adjustmentNeedsReview = /[\d$]/.test(entry.notes)
     }
   }
   if (adjustment?.formula !== undefined) {
-    if (empty(adjustment.value)) throw new Error(`Row ${sourceRow}: notes/deductions has no cached value.`)
-    warnings.push(`Row ${sourceRow}: notes/deductions is a cached formula result. Verify the value.`)
+    if (empty(adjustment.value)) inputWarnings.push(`Row ${sourceRow}: notes/deductions has no cached value. Review the deduction.`)
+    else inputWarnings.push(`Row ${sourceRow}: notes/deductions is a cached formula result. Verify the value.`)
   }
   calculateCheckCents(entry)
+  warnings.push(...inputWarnings)
   return {
-    sourceRow, entry, reportedCheckCents: reportedAmount(row[check]),
+    sourceRow, entry, inputWarnings, reportedCheckCents: reportedAmount(row[check]),
     oneHourSlots: entry.rateHours.flatMap((slot, index) => slot.rateCents > 0 && slot.hoursHundredths === 100 ? [index] : []),
     adjustmentNeedsReview,
   }
@@ -149,7 +205,7 @@ export function parsePayrollSheet(sheet: ImportSheet): ImportDraft {
   for (const [index, row] of sheet.cells.entries()) {
     const sourceRow = index + 1
     if (row.every(cell => empty(cell.value) && cell.formula === undefined)) continue
-    const header = findLayout(row)
+    const header = findLayout(row, layout)
     if (header) {
       const contractor = contractorHeader(row, header)
       if (contractor ? !seenEmployee || seenContractor : seenEmployee) {
@@ -158,6 +214,9 @@ export function parsePayrollSheet(sheet: ImportSheet): ImportDraft {
       category = contractor ? 'contractor' : 'employee'
       seenContractor ||= contractor
       seenEmployee ||= !contractor
+      if (contractor && empty(row[header.check]?.value)) {
+        draft.warnings.push(`Row ${sourceRow}: missing repeated contractor check heading; used the employee column layout.`)
+      }
       layout = header
       sectionEnded = false
       continue
@@ -233,7 +292,10 @@ export function reconcileImport(draft: ImportDraft, entries: PayrollEntry[]): { 
     const amount = calculateCheckCents(entry)
     const reported = row.reportedCheckCents
     if (reported === null) warnings.push(`Row ${row.sourceRow}: no usable check amount in workbook.`)
-    else if (amount !== reported) warnings.push(`Row ${row.sourceRow}: workbook check ${formatCents(reported)}; calculated ${formatCents(amount)}.`)
+    else if (amount !== reported) {
+      const excludesDeduction = entry.deductionCents > 0 && BigInt(amount) + BigInt(entry.deductionCents) === BigInt(reported)
+      warnings.push(`Row ${row.sourceRow}: workbook check ${formatCents(reported)}; calculated ${formatCents(amount)}.${excludesDeduction ? ' The workbook check appears not to subtract the deduction.' : ''}`)
+    }
     if (amount < 0) warnings.push(`Row ${row.sourceRow}: deductions exceed gross pay.`)
     const name = entry.name.trim().toLowerCase()
     if (names.has(name)) warnings.push(`Row ${row.sourceRow}: another worker has the same name. Both will be imported.`)

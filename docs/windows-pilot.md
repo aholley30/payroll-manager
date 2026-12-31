@@ -4,8 +4,8 @@
 
 ## Installation
 
-1. Obtain the `payroll-manager-windows-x64` artifact from a successful **CI** run for the intended commit. In GitHub Actions, select that run and download the named artifact.
-2. Extract the ZIP and verify that the setup executable comes from that run. The installer is unsigned; Windows may warn about an unknown publisher. Do not disable SmartScreen or other Windows security features.
+1. Open [GitHub Releases](https://github.com/aholley30/payroll-manager/releases), select the intended pilot version, and download `payroll-manager-windows-x64.exe` under **Assets**. Use the optional SHA-256 checksum to verify the download.
+2. Verify that the setup executable comes from this repository’s release. The installer is unsigned; Windows may warn about an unknown publisher. Do not disable SmartScreen or other Windows security features. If testing an unreleased commit, download the `payroll-manager-windows-x64` artifact from its successful **CI** run and extract the ZIP instead.
 3. Run setup as the intended Windows user. Choose **Create desktop shortcut** on the finish page. Check that the desktop shortcut and Start menu entry open the app. If WebView2 is missing, setup may require internet access to install Microsoft's runtime.
 4. Disconnect the network and verify that the installed app still opens and works. No account or server should be required.
 
@@ -37,6 +37,7 @@
 - [ ] In a fresh fictional-data installation, the first-payroll start date is blank. Verify **Start first payroll** cannot proceed until a start date is chosen; confirm the displayed inclusive 14-day range. Test the import path with a separate empty pilot database or a safely backed-up test database.
 - [ ] Choose **Import existing payroll** and pick `tests/fixtures/legacy-payroll.xlsx`. Select December 5, 2026 as the first day. Choose fixed pay for Example Employee A and Example Contractor B, and hourly for Example Employee F. Verify 7 employees, 6 contractors (including the zero-hour workers), total $11,157.64, employee subtotal $6,828.13 and contractor subtotal $4,329.51.
 - [ ] Expand an imported worker and change an amount. Verify the recalculated check, totals and warning; correct it back and confirm reconciliation. Try incomplete/invalid amount inputs; confirmation must wait until corrected.
+- [ ] With a fictional copy of the workbook, remove the repeated contractor check heading and leave an old rate on an unnamed zero-pay template row. Verify import remains available after warning acknowledgment. Try a missing rate on a named worker and confirm it can be corrected in the preview. An unnamed paid row must still stop import.
 - [ ] Cancel the import before saving; verify no empty payroll is created. Choose another file with the same worksheet name and verify no preview values are carried over. Repeat and confirm import. Reopen and verify all 13 workers and values.
 - [ ] Try the same range and an off-cycle range from Settings; both must be rejected. Import a different aligned historical period without replacing the latest. Start the next period and verify only fixed pay is carried as money ($4,550.00 for the fictional sample), hourly rates persist, and hours, bonus, deductions and notes reset.
 - [ ] Select an invalid/non-XLSX file and a worksheet with malformed rows; verify helpful errors with no saved changes. Cancel the native chooser and verify the preview is unchanged.
@@ -49,3 +50,12 @@ Record the Windows version, test build commit, result and any failures. Resolve 
 ## Everyday use
 
 Open the desktop shortcut, select a payroll date range, enter hours and amounts, use the Employees and 1099 Contractors tabs, add/remove people, and wait for "All changes saved." Use **Start next payroll** for the next period, **Export** for reports, and **Settings → Save backup** to protect all history. Store backup files securely, separately from the computer.
+
+
+## Publishing Windows pilot releases
+
+1. Merge the intended changes into `main`. For subsequent versions, update the version consistently in `package.json`, `package-lock.json` (including its root package), `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json` before merging. Use a new version for each release.
+2. Open **Actions → Publish Windows pilot → Run workflow**, choose `main`, and run it. The workflow reuses CI to run frontend checks and build the Windows installer from that exact commit.
+3. After all checks pass, the workflow creates a versioned Git tag and publishes a prerelease containing the standalone Windows x64 installer and its SHA-256 checksum. Find it on [GitHub Releases](https://github.com/aholley30/payroll-manager/releases). Share that release page, not the CI artifact link.
+
+The workflow does not replace previous releases or publish automatically when a pull request is merged. If publishing fails after a tag or draft release has been created, inspect the tag and draft in GitHub before trying again; never overwrite an existing published version. Pilots stay marked as prereleases until hands-on Windows verification is complete.

@@ -14,6 +14,8 @@ export interface ImportRow {
   sourceRow: number
   entry: PayrollEntry
   reportedCheckCents: number | null
+  /** Recoverable source issues; these values can be corrected in the preview. */
+  inputWarnings: string[]
   /** Each nonzero rate paired with exactly one hour needs explicit classification. */
   oneHourSlots: number[]
   /** Preserve the original combined-column text until the user interprets it. */
